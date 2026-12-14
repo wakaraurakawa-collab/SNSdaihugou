@@ -22,7 +22,7 @@ ok(gain(single(card(0, 3)), 0, true) === g2, 'rev: 3 grows like 2');
 ok(gain(single(card(0, 15)), 0, true) === g3, 'rev: 2 grows like 3');
 ok(gain(single(JK), 0, true) === gJ, 'rev: joker stays top');
 // フォロワーが多いほど届く
-ok(gain(single(card(0, 14)), 1e5) > gain(single(card(0, 14)), 1e3) * 5, 'bigger accounts gain more');
+ok(gain(single(card(0, 14)), 1e7) > gain(single(card(0, 14)), 1e5) * 3, 'bigger accounts gain more');
 // 大きくなるほど伸びは鈍る（割合）
 ok(gain(single(card(0, 14)), 5e6) / 5e6 < gain(single(card(0, 14)), 5e4) / 5e4, 'growth rate saturates');
 // 8切り（VIRAL）・スペ3返し・革命はとくに伸びる
@@ -51,7 +51,7 @@ ok(D.followerRate('平民', 0, { drain: 1 }) < 0, 'exodus era drains');
 // resolveGeneration：投稿で増えた分＋順位の割合
 const st = D.createDynasty({ houseName: 'テスト', roma: 'test', handle: '@test', rnd: E.mulberry32(3) });
 ok(st.houses[0].followers === 0, 'player starts at 0');
-ok(st.houses.slice(1).every(h => h.followers >= 20 && h.followers < 500), 'cpu starts 20..499');
+ok(st.houses.slice(1).every(h => h.followers >= 2000 && h.followers < 50000), 'cpu starts 2,000..49,999');
 st.houses.forEach((h, i) => { h.followers = 10000; });
 const ids = st.houses.map(h => h.id);
 const rep = D.resolveGeneration(st, { ranking: ids, revBy: {}, fol: { [ids[0]]: 500, [ids[3]]: 200 } }, E.mulberry32(5));
@@ -70,13 +70,13 @@ ok(old.houses.every(h => typeof h.followers === 'number' && h.followers > 1000 &
 
 // 規模の段階：活動月数と登録者数の低いほう（3期生より後は1段上から）
 const cs = D.careerStage;
-ok(cs(1, 0, 1) === 1 && cs(1, 1e6, 1) === 1, 'month 1 is stage 1 even with many subscribers');
-ok(cs(30, 500, 1) === 1, 'long career but few subscribers stays stage 1');
-ok(cs(3, 1000, 1) === 2 && cs(3, 999, 1) === 1 && cs(2, 5000, 1) === 1, 'stage 2 needs month 3 and 1,000');
-ok(cs(7, 1e4, 1) === 3 && cs(13, 1e5, 1) === 4 && cs(25, 5e5, 1) === 5 && cs(99, 1e8, 1) === 5, 'stages 3..5');
-ok(cs(1, 2000, 3) === 2 && cs(1, 2000, 2) === 1, '3rd gen starts one stage up');
+ok(cs(1, 0, 1) === 1 && cs(1, 1e8, 1) === 1, 'month 1 is stage 1 even with many subscribers');
+ok(cs(30, 50000, 1) === 1, 'long career but few subscribers stays stage 1');
+ok(cs(3, 1e5, 1) === 2 && cs(3, 99999, 1) === 1 && cs(2, 5e5, 1) === 1, 'stage 2 needs month 3 and 100,000');
+ok(cs(7, 1e6, 1) === 3 && cs(13, 4e6, 1) === 4 && cs(25, 8e6, 1) === 5 && cs(99, 1e9, 1) === 5, 'stages 3..5');
+ok(cs(1, 2e5, 3) === 2 && cs(1, 2e5, 2) === 1, '3rd gen starts one stage up');
 ok(cs(1, 0, 3) === 1, 'the head start still needs subscribers');
-ok(cs(25, 1e6, 4) === 5, 'never above 5');
+ok(cs(25, 1e8, 4) === 5, 'never above 5');
 // 期生：月ごとに新しい期、同じ月のデビューは同期
 const kst = D.createDynasty({ houseName: 'ki', roma: 'ki', handle: '@ki' });
 ok(kst.lastKi === 1 && kst.houses.every(h => h.ki === 1), 'founders are 1st gen');
@@ -110,12 +110,19 @@ const po = (power, era, n, streak = 0, rev = 0) => {
 };
 let o = po(2, 'rivals', 4);
 ok(o.deadPos === 2 && o.deadTitle === '貧民' && o.rows.map(r => r.after).join() === '5,3,0,-2', `rivals p2 n4: ${JSON.stringify(o.rows)}`);
+// 時期（箱の流れ）で勢いの増減は変わらない：どの時期でも見込みは同じ
 o = po(2, 'dawn', 4);
-ok(o.deadPos === 3 && o.deadTitle === '大貧民', 'dawn has no upkeep: only the bottom graduates');
+ok(o.deadPos === 3 && o.deadTitle === '大貧民', 'the first two months have no upkeep: only the bottom graduates');
+for (const era of Object.keys(D.ERA_DEFS)) {
+  if (era === 'dawn') continue;
+  const x = po(2, era, 4);
+  ok(x.deadPos === 2 && x.rows.map(r => r.after).join() === '5,3,0,-2', `era ${era} has the same outlook: ${x.rows.map(r => r.after).join()}`);
+  ok(D.rulesForEra({ era: { key: era } }, { revolution: true, seqRevolution: false }).seqRevolution === false, `era ${era} does not change the card rules`);
+}
 ok(po(10, 'rivals', 4).deadPos === -1, 'healthy: nobody graduates');
 o = po(2, 'revolution', 5);
 ok(o.deadPos === 3, `revolution p2 n5 dead at 貧民: ${o.deadPos}`);
-ok(po(2, 'revolution', 5, 0, 1).deadPos === 4, 'a revolution bonus moves the line down');
+ok(po(2, 'revolution', 5, 0, 1).deadPos === 3, 'a revolution gives no bonus to 勢い');
 ok(po(6, 'rivals', 4, 2).deadPos === 3, 'streak makes オワコン deadly');
 ok(po(1, 'plague', 3).deadPos === 1, 'winter drains: only the top survives');
 // 見込みと実際の月末がそろう
@@ -133,6 +140,25 @@ for (const era of Object.keys(D.ERA_DEFS)) for (const p of [1, 2, 3, 5, 8]) for 
   if (view.rows[pos].after === me.power) agree++;
 }
 ok(agree === total, `outlook matches resolveGeneration (${agree}/${total})`);
+
+// 相手の強さの自動調整
+{
+  const H = (...ps) => ps.map(p => ({ pos: p - 1, n: 4 }));     // history の pos は 0 始まり
+  ok(D.opponentTier([]) === 0, 'tier: debut month is 0 (all easy)');
+  ok(D.opponentTier(H(1)) === 1 && D.opponentTier(H(1, 1, 1, 1, 1, 1)) === D.TIER_MAX, 'tier: wins raise it up to the cap');
+  ok(D.opponentTier(H(1, 1, 1, 4)) === 2 && D.opponentTier(H(4, 4, 4)) === 0, 'tier: losses lower it, not below 0');
+  ok(D.opponentTier(H(2, 3)) === 0 && D.opponentTier(H(2, 2)) === 2 && D.opponentTier(H(1, 1, 1, 1, 2)) === 4 && D.opponentTier(H(3, 3, 3, 3)) === 0, 'tier: second place counts as good, third as bad (4 seats)');
+  ok(D.opponentTier([{ pos: 2, n: 5 }, { pos: 2, n: 5 }, { pos: 2, n: 5 }]) === 2, 'tier: middle results drift to normal');
+  ok(D.tierLevel(0, 1) === 'easy' && D.tierLevel(1, 1) === 'easy' && D.tierLevel(1, 2) === 'normal' && D.tierLevel(2, 3) === 'normal' && D.tierLevel(3, 2) === 'hard' && D.tierLevel(4, 1) === 'hard', 'tier: level per seat');
+}
+
+// v17 までの保存（登録者が 1/100 の規模）は、読み込むときに 100 倍にそろう。2回は掛からない
+{
+  const old = D.createDynasty({ houseName: '旧', roma: 'old', handle: '@old', rnd: E.mulberry32(5) });
+  delete old.folK; old.houses[0].followers = 1234; old.houses[0].maxFollowers = 2000; old.houses[0].history = [{ gen: 1, pos: 0, n: 4, fol: 1234 }];
+  D.ensureFollowers(old); D.ensureFollowers(old);
+  ok(old.houses[0].followers === 123400 && old.houses[0].maxFollowers === 200000 && old.houses[0].history[0].fol === 123400 && old.folK === D.FOL_K, 'old saves are scaled once');
+}
 
 console.log(`followers-unit: ${passes} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);

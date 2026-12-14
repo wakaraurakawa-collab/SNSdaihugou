@@ -21,7 +21,7 @@ function ownerAge(o) {
 const careerSpan = age => age >= 12 ? `${Math.floor(age / 12)}年` : `${age}ヶ月`;
 const anniversary = age => age >= 12 ? `${Math.floor(age / 6) / 2}周年` : `${age}ヶ月`;
 // 登録者の節目（記念配信の数字）
-const FOL_MARKS = [100, 300, 500, 1000, 2000, 3000, 5000, 1e4, 2e4, 3e4, 5e4, 1e5, 2e5, 3e5, 5e5, 1e6, 2e6, 3e6, 5e6, 1e7];
+const FOL_MARKS = [1000, 3000, 5000, 1e4, 2e4, 3e4, 5e4, 1e5, 2e5, 3e5, 5e5, 1e6, 1.5e6, 2e6, 3e6, 4e6, 5e6, 7e6, 1e7, 1.5e7, 2e7, 3e7, 5e7, 1e8];
 function followerMark(F) {
   const m = FOL_MARKS.filter(x => x <= F).pop();
   if (!m) return { ms: '', msTag: '' };
@@ -53,16 +53,17 @@ function postInfo(card, owner) {
   const stage = ownerStage(o);
   const age = ownerAge(o);
   const x = Object.assign({ age, ann: anniversary(age), span: careerSpan(age), stage }, followerMark(o.followers || 0));
-  let c;
+  let c, isOv = false;
   if (card.r === 16) c = JOKER_POSTS[stage - 1];
   else {
     const i = card.r - 3;
     const era = ERA_POSTS[Clock.era];
     let ov = era && era[i] && era[i][card.s];
     if (ov && !ov.t) ov = ov[ownerRole(o)] || ov.d;
+    isOv = !!ov;
     c = ov || stageCell(POSTS[card.s][i], stage);
   }
-  return { title: resolveText(c.t, x), tag: resolveText(c.tag, x), noun: resolveText(c.n, x), stage };
+  return { title: resolveText(c.t, x), tag: resolveText(c.tag, x), noun: resolveText(c.n, x), stage, ov: isOv };
 }
 
 // 写真・サムネに写る表情
@@ -103,13 +104,13 @@ function fmtCount(n) {
   return Math.round(n).toLocaleString('ja-JP');
 }
 // いいねの規模：段階ごとの幅の中で、強い札ほど大きい（8 はバズで跳ねる）
-const BUZZ_RANGE = [null, [4, 2500], [15, 2e4], [60, 1.5e5], [200, 5e5], [600, 1.5e6]];
+const BUZZ_RANGE = [null, [80, 3e4], [300, 1.5e5], [1000, 6e5], [3000, 1.5e6], [8000, 4e6]];
 function buzzOf(s, stage, jit, viral) {
   const [lo, hi] = BUZZ_RANGE[clamp(stage || 5, 1, 5)];
   return lo * Math.pow(hi / lo, clamp(s, 0, 12) / 12) * (jit || 1) * (viral ? 3 : 1);
 }
 // 配信の札のサムネの「〇人が視聴中」：窓の同接と同じくらいの規模（段階ごとの目安 × 札の大きさ）
-const VIEW_BASE = [0, 20, 80, 400, 3000, 20000];
+const VIEW_BASE = [0, 2000, 8000, 3e4, 1e5, 3e5];
 const liveViewers = m => VIEW_BASE[clamp(m.stage || 5, 1, 5)] * (0.6 + 2.4 * Math.pow(clamp(m.i, 0, 12) / 12, 1.5)) * (m.jit || 1);
 // 札ごとに決まっている揺らぎ・#タグ・表情など（文面と数字は持ち主で変わるので faceMeta で）
 const MetaCache = new Map();
@@ -178,10 +179,10 @@ function playBuzz(play, rev, stage) {
 
 // タイトル画面の飾りに使う架空のVtuber（活動の長さと登録者で、投稿の規模が変わる）
 const DEMO_OWNERS = [
-  { id: 'demo0', name: 'momo_chan', handle: '@momo_chan', age: 30, followers: 128400, ki: 1, ava: { st: 2, hc: 0, sk: 0, ey: 1, ac: 6, of: 0, oc: 3, th: 0 } },
-  { id: 'demo1', name: 'REI', handle: '@rei_2434', age: 14, followers: 34500, ki: 2, ava: { st: 0, hc: 2, sk: 1, ey: 6, ac: 2, of: 1, oc: 2, th: 1 } },
-  { id: 'demo2', name: 'Lilia Ch.', handle: '@lilia_ch', age: 8, followers: 8920, ki: 3, ava: { st: 8, hc: 3, sk: 0, ey: 3, ac: 7, of: 2, oc: 2, th: 2 } },
-  { id: 'demo3', name: 'sora_ch', handle: '@sora_ch', age: 40, followers: 862000, ki: 1, ava: { st: 5, hc: 10, sk: 1, ey: 6, ac: 1, of: 0, oc: 2, th: 3 } },
+  { id: 'demo0', name: 'momo_chan', handle: '@momo_chan', age: 30, followers: 4284000, ki: 1, ava: { st: 2, hc: 0, sk: 0, ey: 1, ac: 6, of: 0, oc: 3, th: 0 } },
+  { id: 'demo1', name: 'REI', handle: '@rei_2434', age: 14, followers: 1345000, ki: 2, ava: { st: 0, hc: 2, sk: 1, ey: 6, ac: 2, of: 1, oc: 2, th: 1 } },
+  { id: 'demo2', name: 'Lilia Ch.', handle: '@lilia_ch', age: 8, followers: 289200, ki: 3, ava: { st: 8, hc: 3, sk: 0, ey: 3, ac: 7, of: 2, oc: 2, th: 2 } },
+  { id: 'demo3', name: 'sora_ch', handle: '@sora_ch', age: 40, followers: 8620000, ki: 1, ava: { st: 5, hc: 10, sk: 1, ey: 6, ac: 1, of: 0, oc: 2, th: 3 } },
   { id: 'demo4', name: '???', handle: '@glitch', ava: { st: 6, hc: 6, sk: 3, ey: 5, ac: 9, of: 3, oc: 2, th: 4 } },
 ];
 const NOBODY = { id: 'nobody', name: 'メンバー', handle: '@member', ava: { st: 1, hc: 2, sk: 1, ey: 0, ac: 0, of: 4, oc: 2, th: 6 } };

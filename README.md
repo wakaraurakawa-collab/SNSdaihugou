@@ -38,20 +38,24 @@ src/dynasty.js    箱の月日：勢い・登録者・卒業・箱の時期・�
 src/js/*.js       画面（番号順に束ねる。下の表）
 test/             ユニットテスト・シミュレーション・Playwright の画面テスト
 docs/             設計メモと引き継ぎメモ
+assets/staff/pool/ 事務所の人の顔と全身のもとの画像（tools/pack_staff.py で src/js/21-staff-data.js にする）
+assets/tachie/    立ち絵のもとの画像（tools/pack_tachie.py で src/js/21-looks-data.js にする）
 dist/             ビルド結果（公開する1ファイル）
 ```
 
 | src/js | 役割 |
 | --- | --- |
 | 10-util | 小道具：補間（Tween）、効果音（WebAudio 合成）、localStorage |
-| 20-svg / 22-avatar | マークの形、ドット絵アイコン（髪型・表情） |
+| 20-svg / 21-looks-data / 22-avatar | マークの形、立ち絵の素材（生成物）、アイコン（立ち絵の顔・ドット絵） |
 | 23-posts | 札の文面（4種×13段×5段階）と時期ごとの差し替え |
 | 24-content | 文面の解決（段階・立場）、いいね数、同接の目安、架空アカウント |
 | 25-paint | 札の表をキャンバスに描く |
 | 26-fanicon | ファンのアイコン（猫・風景・推し活グッズなどの SVG） |
 | 30-layout | 画面の割り付け（中央のタイムライン・まわりの窓・手札） |
 | 35-cards | 札の要素と手札の並び |
+| 36-news | 箱の流れが変わった月のニュース記事 |
 | 37-desk | 窓・タイムライン・トレンド・同接・縛りの鎖・月の記録（ハイライト） |
+| 37-livechat | 配信のコメント欄（タイムラインの右を流れるコメントと投げ銭） |
 | 38-notify | 通知：DM・コラボ・案件・運営・マネージャー、受信箱 |
 | 39-pressure | 事務所からの圧：卒業の危機、催促、マイクロマネジメント |
 | 40-ui | 操作パネル・結果画面・卒業画面・遊び方の凡例 |
@@ -60,4 +64,4 @@ dist/             ビルド結果（公開する1ファイル）
 
 ## ライセンス・クレジット
 
-フォントは Google Fonts の M PLUS Rounded 1c、Dela Gothic One、DotGothic16（OFL）。それ以外の絵・文面・コードはこのリポジトリのものです。
+フォントは Google Fonts の M PLUS Rounded 1c、Dela Gothic One、DotGothic16（OFL）。立ち絵（`assets/tachie/`）は Midjourney で生成したもの。それ以外の絵・文面・コードはこのリポジトリのものです。

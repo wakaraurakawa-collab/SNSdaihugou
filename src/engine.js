@@ -2,6 +2,7 @@
 //  大富豪 ルールエンジン + CPU思考
 //  card: {id, s: 0♠ 1♥ 2♦ 3♣ 4=Joker, r: 3..10, 11=J 12=Q 13=K 14=A 15=2 16=Joker}
 // ================================================================
+const SEQ_MAX = 4;      // 階段（連番）で一度に出せる枚数の上限
 const SUIT_SYM = ['♠', '♥', '♦', '♣', ''];
 const RANK_TXT = { 3: '3', 4: '4', 5: '5', 6: '6', 7: '7', 8: '8', 9: '9', 10: '10', 11: 'J', 12: 'Q', 13: 'K', 14: 'A', 15: '2', 16: 'JOKER' };
 const TITLES = ['大富豪', '富豪', '貧民', '大貧民'];
@@ -109,13 +110,13 @@ function enumeratePlays(hand, rules) {
     }
   }
   if (J >= 2) out.push(mkPlay('set', jokers.slice(0, 2), 16, 16));
-  // seq (同じマークで3枚以上の連番)
+  // seq（同じマークで続く数字 3〜SEQ_MAX 枚の階段）
   if (rules.seq) {
     for (let s = 0; s < 4; s++) {
       const have = {};
       for (const c of hand) if (c.s === s) have[c.r] = c;
       for (let a = 3; a <= 13; a++) {
-        for (let L = 3; a + L - 1 <= 15; L++) {
+        for (let L = 3; L <= SEQ_MAX && a + L - 1 <= 15; L++) {
           const cards = [], jAs = [];
           let used = 0, nat = 0, ok = true;
           for (let r = a; r < a + L; r++) {
@@ -473,10 +474,12 @@ function groupRunsThenSets(nat) {
     while (i < rs.length) {
       let j = i;
       while (j + 1 < rs.length && rs[j + 1].r === rs[j].r + 1) j++;
-      if (j - i + 1 >= 3) {
-        const run = rs.slice(i, j + 1);
+      // 階段は SEQ_MAX 枚まで。長く続くときは頭から区切る
+      for (let k = i; j - k + 1 >= 3; ) {
+        const run = rs.slice(k, k + Math.min(SEQ_MAX, j - k + 1));
         run.forEach(c => used.add(c));
         groups.push({ type: 'seq', rank: run[0].r, high: run[run.length - 1].r, n: run.length, cards: run, has8: false });
+        k += run.length;
       }
       i = j + 1;
     }

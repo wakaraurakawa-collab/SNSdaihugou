@@ -53,7 +53,7 @@ function floatFol(s, delta, note) {
   setTimeout(() => el.remove(), 1900);
 }
 // あなたの登録者が節目を越えた
-const FOL_MILESTONES = [1000, 1e4, 1e5, 1e6, 1e7, 1e8];
+const FOL_MILESTONES = [1e5, 5e5, 1e6, 3e6, 5e6, 1e7, 2e7, 5e7, 1e8];
 function folMilestone(before, after) {
   const m = FOL_MILESTONES.filter(x => before < x && after >= x).pop();
   if (!m) return;
@@ -88,9 +88,9 @@ function makeWin(h, s, o = {}) {
   el.className = 'win rwin';
   el.style.setProperty('--th', themeColor(h.ava));
   el.setAttribute('aria-label', `${h.name}（${h.handle}）`);
-  el.innerHTML = `<div class="win-bar"><span class="lights"><i></i><i></i><i></i></span><span class="tab"><img class="tab-ico" src="${avatarURL(h.ava, 'normal')}" alt=""><span class="tab-spin"></span><span class="tab-t">${esc(h.name)}</span></span><span class="w-hot">話題中</span><span class="w-fol w-fol2" aria-hidden="true">${ICO.person}<b class="w-fn">0</b></span></div>`
+  el.innerHTML = `<div class="win-bar"><span class="lights"><i></i><i></i><i></i></span><span class="tab"><img class="tab-ico${lookOf(h.ava) ? ' ph' : ''}" src="${avatarURL(h.ava, 'normal')}" alt=""><span class="tab-spin"></span><span class="tab-t">${esc(h.name)}</span></span><span class="w-hot">話題中</span><span class="w-fol w-fol2" aria-hidden="true">${ICO.person}<b class="w-fn">0</b></span></div>`
     + `<div class="win-url"><span class="nav">‹ ›</span><span class="url">${LOCK_SVG}<span>tl.local/<b>${esc(h.handle)}</b></span></span></div>`
-    + `<div class="win-body"><div class="cover"></div>`
+    + `<div class="win-body"><div class="cover"></div>${lookFullURL(h.ava) ? `<img class="w-tachie" src="${lookFullURL(h.ava)}" alt="">` : ''}`
     + `<div class="w-prof">${moodAva(h, o.expr || 'normal', 'w-ava')}<div class="w-id"><b class="w-name">${esc(h.name)}</b><span class="w-handle">${esc(h.handle)}</span><span class="w-fol" title="チャンネル登録者">${ICO.person}<b class="w-fn">0</b><small>登録者</small></span></div><span class="w-badge">${titleBadge(h, o.isNew)}</span></div>`
     + `<div class="w-stats"><div class="w-row w-hand"><span class="backs"></span><b class="w-count">0</b><small>枚</small></div>`
     + `<div class="w-row w-live">${liveHTML()}${powHTML()}</div>${GAUGE_HTML}</div>`
@@ -191,7 +191,8 @@ function viewerBase(power, F) {
   F = Math.max(0, F || 0);
   if (!p) return 0;
   // 勢いで決まる分（おすすめから来る人）＋ 登録者のうち見に来る割合。登録者より多くは集まりにくい
-  return Math.min(2 * Math.pow(1.25, p) + F * 0.0005 * Math.pow(1.18, p), 20 + F * 0.6);
+  // v18：登録者と一緒に、同接も 100 倍の規模にした
+  return Math.min(200 * Math.pow(1.25, p) + F * 0.0005 * Math.pow(1.18, p), 2000 + F * 0.6);
 }
 function liveStart(H) {
   if (!H || !H.ln) return;
@@ -309,10 +310,34 @@ function monthHighlights() {
   }
   return out;
 }
+// ---------- 月の中の日付 ----------
+// 1ヶ月＝全員が上がるまで。場が流れるたびに日付が進み、月末までに収まる：
+//   その時点で「配られた札のうち何割が出たか」を、その月の日数に当てはめる（序盤は月初、最後の一枚に近づくほど月末）。
+//   場が流れたら最低 1 日は進める。月末の日で頭打ち。1ヶ月目は 4月（デビューは春）
+const CAL_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+const calMonth = (gen = Clock.gen) => ((Math.max(1, gen || 1) - 1 + 3) % 12) + 1;
+function calProgress() {
+  if (typeof game === 'undefined' || !game || !game.players) return 0;
+  const left = game.players.reduce((a, p) => a + (p && p.hand ? p.hand.length : 0), 0);
+  if (!Feed.dealt || left > Feed.dealt) Feed.dealt = left;
+  return Feed.dealt ? 1 - left / Feed.dealt : 0;
+}
 function setTopicNo(n) {
+  const D = CAL_DAYS[calMonth() - 1];
+  if (!n) { Feed.day = 0; Feed.dealt = 0; Feed.clock = 0; }
+  else if (n !== Feed.topic) {
+    Feed.day = n === 1 ? 1 : clamp(Math.max((Feed.day || 1) + 1, 1 + Math.round(calProgress() * (D - 1))), 1, D);
+    Feed.clock = (18 + Math.floor(Math.random() * 5)) * 60 + Math.floor(Math.random() * 50);     // その日の最初の投稿の時刻（18〜22時台）
+  }
   Feed.topic = n;
   const el = $('fhTopic');
-  if (el) { el.textContent = n ? `話題 #${n}` : ''; el.hidden = !n; }
+  if (el) { el.textContent = n ? `${calMonth()}月${Feed.day}日` : ''; el.hidden = !n; }
+}
+// 投稿の日時（同じ日の中では、投稿のたびに数分ずつ進む）
+function postStamp() {
+  Feed.clock = (Feed.clock || 20 * 60) + 1 + Math.floor(Math.random() * 7);
+  const m = Feed.clock % (24 * 60);
+  return `${calMonth()}/${Feed.day || 1}<span class="p-clock"> ${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}</span>`;     // 狭い画面では日付だけ（時刻は隠す）
 }
 function feedReset() {
   Feed.posts = [];
@@ -325,19 +350,19 @@ function feedReset() {
 }
 function playKind(play) {
   if (play.type === 'single') return play.rank === 16 ? 'JOKER' : RANK_TXT[play.rank] + '・1枚';
-  if (play.type === 'seq') return playLabel(play).replace(' の階段', '') + '・連続投稿';
+  if (play.type === 'seq') return playLabel(play).replace(' の階段', '') + '・階段';
   return playLabel(play).replace(' の', '・');
 }
 function postFx(play, eff) {
   const out = [];
   if (play.cards.some(c => c.r === 16)) out.push(['GLITCH', '#6b4cff']);
   if (eff) {
-    if (eff.revolution !== undefined) out.push([eff.revolution ? 'UPDATE' : 'ROLLBACK', '#3b82ff']);
-    if (eff.eightCut) out.push(['VIRAL', '#ff2d7a']);
-    if (eff.elevenBack) out.push(['REVERSE', '#8b5cff']);
-    if (eff.spade3) out.push(['COUNTER', '#0ea5b7']);
-    if (eff.lock) out.push(['LOCK', SNS_SUIT[eff.lock[0]].c]);
-    if (eff.rankLock) out.push(['SERIES', '#ff5fae']);
+    if (eff.revolution !== undefined) out.push([eff.revolution ? '革命' : '革命返し', '#3b82ff']);
+    if (eff.eightCut) out.push(['8切り', '#ff2d7a']);
+    if (eff.elevenBack) out.push(['11バック', '#8b5cff']);
+    if (eff.spade3) out.push(['スペ3返し', '#0ea5b7']);
+    if (eff.lock) out.push(['縛り', SNS_SUIT[eff.lock[0]].c]);
+    if (eff.rankLock) out.push(['階段縛り', '#ff5fae']);
   }
   return out.map(([t, c]) => `<span style="--fc:${c}">${t}</span>`).join('');
 }
@@ -352,6 +377,7 @@ function postHTML(h, play, eff, o = {}) {
     + `<div class="p-side">${avaImg(h, 'normal', 'p-ava')}</div>`
     + `<div class="p-main"><div class="p-head"><b>${esc(h.name)}</b><span class="p-handle">${esc(h.handle)}</span><span class="p-time">たった今</span><span class="p-kind">${esc(playKind(play))}</span></div>`
     + `<div class="p-text">${esc(playTitle(play, h))}<span class="tag">${esc(tag)}</span></div>`
+    + `<div class="p-body">${esc(postBody(playLeadCard(play), h))} <span class="tag">${esc(trendWordsFor(play, h)[0] || '')}</span></div>`
     + `<div class="p-cards">${cards}</div>`
     + `<div class="p-foot"><span class="lk">${ICO.heart} ${fmtCount(buzz)}</span><span class="rt">${ICO.rt} ${fmtCount(buzz * 0.21 + 1)}</span><span class="rp">${ICO.reply} ${fmtCount(buzz * 0.04 + 1)}</span>`
     + (o.fol ? `<span class="fl" title="この投稿で増えた登録者">${ICO.person}+${fmtCount(o.fol)}</span>` : '')
@@ -363,15 +389,17 @@ function relevel() {
   Feed.posts.forEach((p, i) => {
     const lv = Math.min(i, 2);
     if (p.lv !== lv) { p.el.classList.remove('lv0', 'lv1', 'lv2'); p.el.classList.add('lv' + lv); p.lv = lv; }
-    if (p.time) p.time.textContent = i ? `${i}分前` : 'たった今';
+    // 投稿の日時は載せたときのまま（月の中の日付。古くなっても変えない）
   });
 }
 // 札が多い投稿は札を重ねて収める
 function spacePost(p) {
-  const fw = Lay.feed ? Lay.feed.w : 400;
+  // 投稿の列の幅（コメント欄を除く）に収まるよう、札同士を重ねる
+  const fw = ($('feedBody') && $('feedBody').clientWidth) || (Lay.feed ? Lay.feed.w * 0.66 : 260);
   const n = p.play.cards.length;
   if (n < 2) return;
-  const avail = [fw - 80, fw - 72, (fw - 64) * 0.5];
+  const side = fw < 300 ? 58 : 80;      // アイコンと余白のぶん
+  const avail = [fw - side, fw - side + 8, (fw - side + 16) * 0.5];
   const gaps = [7, 5, 3];
   for (let lv = 0; lv < 3; lv++) {
     const w = Lay.th[lv] * CARD_ASPECT;
@@ -388,7 +416,8 @@ function feedAddPost(h, play, eff, s, o = {}) {
   const buzz = playBuzz(play, !!o.rev, ownerStage(h));
   wrap.innerHTML = postHTML(h, play, eff, Object.assign({ buzz }, o));
   if (s >= 0) statsPost(h, play, eff, !!o.rev, buzz);
-  if (!Feed.posts.length) setTopicNo(Feed.topic + 1);     // 場が空なら、新しい話題の始まり
+  if (!Feed.posts.length) setTopicNo(Feed.topic + 1);     // 場が空なら、新しい話題の始まり（＝日付が進む）
+  { const tm = wrap.querySelector('.p-time'); if (tm) tm.innerHTML = postStamp(); }
   $('thread').prepend(wrap);
   const post = { wrap, el: wrap.firstElementChild, h, s, play, eff: eff || {}, rev: !!o.rev, lv: 0, thumbs: [...wrap.querySelectorAll('.p-card')], time: wrap.querySelector('.p-time') };
   Feed.posts.unshift(post);
@@ -477,7 +506,7 @@ function feedTyping(s) {
   const h = seats[s];
   if (s == null || s < 0 || !h) { feedNote(''); return; }
   const fresh = !(game && game.field && game.field.top);
-  if (s === 0) feedNote(`${avaImg(h, exprFor(0), 'cp-ava')}<span class="cp-t"><b>あなたの番</b>　${fresh ? '新しい話題を投稿しよう' : 'いちばん上の投稿を上回るネタを選ぼう'}</span>`, true);
+  if (s === 0) feedNote(`${avaImg(h, exprFor(0), 'cp-ava')}<span class="cp-t"><b>あなたの番</b>　${fresh ? '場は空です。好きな札を出そう' : '場の札より強い札を出そう'}</span>`, true);
   else feedNote(`${avaImg(h, exprFor(s), 'cp-ava')}<span class="cp-t"><b>${esc(h.name)}</b> が${fresh ? '新しい話題を' : '返信を'}入力中</span><span class="dots"><i></i><i></i><i></i></span>`);
 }
 
@@ -506,17 +535,17 @@ const StatusBadges = {
 };
 const Stairs = { on: false, ranks: null };
 function stairsHTML(r, flip) {
-  return `<span class="stairs" aria-hidden="true"><span>${esc(rankLabel(r.prev))}</span><span>${esc(rankLabel(r.cur))}</span><span class="nx${flip ? ' flip' : ''}">${esc(rankLabel(r.next))}</span></span>連番<small>次は ${esc(rankWord(r.next))}</small>`;
+  return `<span class="stairs" aria-hidden="true"><span>${esc(rankLabel(r.prev))}</span><span>${esc(rankLabel(r.cur))}</span><span class="nx${flip ? ' flip' : ''}">${esc(rankLabel(r.next))}</span></span>階段縛り<small>次は ${esc(rankWord(r.next))}</small>`;
 }
 function rankLabel(rank) { return rank === 16 ? 'JK' : rank === 'S3' ? '♠3' : (rank == null || !RANK_TXT[rank]) ? '—' : RANK_TXT[rank]; }
 // 状態の見出しを今の場に合わせる（名前は前の版の「チップ」のまま）
 function updateChips(flipStairs) {
   const live = !!(game && game.field && !game.finished && Flow.inGame);
   const f = live ? game.field : null;
-  StatusBadges.set('upd', live && game.revolution ? `${ICO.upd}UPDATE<small>強さ逆転中</small>` : '', 'u');
-  StatusBadges.set('rev', f && f.elevenBack ? `${ICO.rev}REVERSE<small>タイムライン逆転</small>` : '', 'r');
+  StatusBadges.set('upd', live && game.revolution ? `${ICO.upd}革命<small>強さ逆転中</small>` : '', 'u');
+  StatusBadges.set('rev', f && f.elevenBack ? `${ICO.rev}11バック<small>強さ逆転中</small>` : '', 'r');
   if (f && f.lock) {
-    const el = StatusBadges.set('lock', `${LOCK_SVG}<span>${f.lock.map(s => suitHtml(s) + SNS_SUIT[s].ja).join(' ')}</span><small>ジャンル固定</small>`, f.lock.join());
+    const el = StatusBadges.set('lock', `${LOCK_SVG}<span>${f.lock.map(s => suitHtml(s)).join(' ')}縛り</span><small>このマークだけ</small>`, f.lock.join());
     if (el) el.style.setProperty('--bc', SNS_SUIT[f.lock[0]].c);
   } else StatusBadges.set('lock', '');
   if (f && f.rankLock && f.top) {
@@ -719,7 +748,7 @@ async function factCheckStamp() {
   const img = document.createElement('img');
   img.className = 'fact';
   img.src = FACT_URL;
-  img.alt = 'FACT CHECK';
+  img.alt = 'スペ3返し';
   const card = target.thumbs[0];
   const pr = target.el.getBoundingClientRect();
   const cr = card ? card.getBoundingClientRect() : pr;
@@ -768,7 +797,7 @@ function popReaction(play, rev, owner) {
   const lk = p.el.querySelector('.p-foot .lk') || p.el;
   const r = stageRect(lk);
   const el = document.createElement('div');
-  el.className = 'react' + (buzz >= 1e4 ? ' hot' : '');
+  el.className = 'react' + (buzz >= 2e5 ? ' hot' : '');
   el.innerHTML = `<span class="h">♥</span>${fmtCount(buzz)}`;
   el.style.left = Math.round(clamp(r.cx + 20, 40, Stage.W - 40)) + 'px';
   el.style.top = Math.round(clamp(r.cy - 6, 30, Stage.H - 30)) + 'px';
@@ -887,10 +916,10 @@ function renderTitleDemo() {
   const owners = [DEMO_OWNERS[0], DEMO_OWNERS[1], DEMO_OWNERS[2], DEMO_OWNERS[3]];
   // 登録者と勢いは別：いちばん登録者の多い人がオワコン、ということもある
   const info = [
-    { power: 25, count: 4, lastTitle: '大富豪', expr: 'smug', fol: 128400 },
-    { power: 13, count: 9, lastTitle: '富豪', expr: 'curious', fol: 34500 },
-    { power: 6, count: 11, lastTitle: '貧民', expr: 'anxious', fol: 8920 },
-    { power: 2, count: 13, lastTitle: '大貧民', expr: 'panic', fol: 862000 },
+    { power: 25, count: 4, lastTitle: '大富豪', expr: 'smug', fol: 4284000 },
+    { power: 13, count: 9, lastTitle: '富豪', expr: 'curious', fol: 1345000 },
+    { power: 6, count: 11, lastTitle: '貧民', expr: 'anxious', fol: 289200 },
+    { power: 2, count: 13, lastTitle: '大貧民', expr: 'panic', fol: 8620000 },
   ];
   TitleDemo.k = 4;
   renderWins(owners.map((h, i) => ({ h: Object.assign({}, h, { lastTitle: info[i].lastTitle, power: info[i].power }), count: info[i].count, power: info[i].power, expr: info[i].expr, fol: info[i].fol })));

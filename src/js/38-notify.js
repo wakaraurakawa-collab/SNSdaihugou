@@ -11,12 +11,14 @@ const NOTE_KIND = {
   tip: { label: '投げ銭', c: '#f5b301' },
   offer: { label: '出演依頼', c: '#ff453a' },
   press: { label: '取材依頼', c: '#12b8c9' },
-  staff: { label: 'マネージャー', c: '#2fd88a' },
+  staff: { label: '担当マネージャー', c: '#3f9d78' },
+  tanto: { label: '担当マネージャー', c: '#3f9d78', snd: 'mgr', dur: 4800, cls: 'micro' },   // 助言・付き添い（味方）
+  sales: { label: '営業', c: '#2f6fd0', snd: 'mgr', dur: 4800 },                              // 空気を読まない明るい連絡
   // 事務所からの圧（39-pressure.js）
-  nag: { label: 'マネージャー', c: '#ffb02e', snd: 'mgr' },
-  micro: { label: 'マネージャー', c: '#ff6a3d', snd: 'mgr', dur: 4800, cls: 'micro' },
+  nag: { label: 'チーフマネージャー', c: '#ffb02e', snd: 'mgr' },
+  micro: { label: 'チーフマネージャー', c: '#ff6a3d', snd: 'mgr', dur: 4800, cls: 'micro' },
   company: { label: '運営', c: '#9a8fb8', snd: 'ominous', dur: 8500, cls: 'ominous' },
-  peak: { label: 'マネージャー', c: '#d99a00', snd: 'mgr', dur: 5200, cls: 'micro' },
+  peak: { label: 'チーフマネージャー', c: '#d99a00', snd: 'mgr', dur: 5200, cls: 'micro' },
 };
 // 人気者（1）と覇権（2）で届く種類の重み
 const NOTE_WEIGHTS = {
@@ -132,12 +134,31 @@ function collabFrom(me) {
   const h = pickOf(others);
   return { acc: h, rel: kiRelation(h, me) };
 }
+// 事務所の人たち（会社の人）。配信者やファンとは違う見た目：実写風の顔写真（21-staff-data.js）の四角いアイコン。写真のない運営は苗字の漢字
+//   tanto 担当マネージャー：味方。助言と付き添い　／　chief チーフマネージャー：数字を見る上司。小言と圧
+//   sales 営業：案件と出演依頼を持ってくる。明るくて空気を読まない　／　ops 運営：会社の公式な通達
+const STAFF = {
+  tanto: { name: '佐伯', role: '担当マネージャー', short: '担当', hello: '担当マネージャーの佐伯です。', helloP: 0.18, mark: '佐伯', c: '#3f7d5c', bio: 'デビューからずっと付いてくれている担当。配信はだいたい裏で見ている。迷ったときに印を付けてくれる人。' },
+  chief: { name: '郷田', role: 'チーフマネージャー', short: 'チーフ', hello: 'チーフマネージャーの郷田です。', helloP: 0.18, mark: '郷田', c: '#7a4b2a', bio: '箱ぜんたいの数字を見ている上司。登録者と同接の表を毎朝ひらく。連絡が来るときは、だいたい良くない話。' },
+  sales: { name: '日比野', role: '営業', short: '営業', helloP: 1, mark: '日比野', c: '#2f5f9e', hello: '営業の日比野です！ ', bio: '案件と出演依頼を取ってくる営業。いつも明るい。こちらの今月の空気は、あまり読まない。' },   // 毎回かならず名乗る
+  ops: { name: '運営事務局', role: '', mark: '運営', c: '#4a4660' },
+};
+const STAFF_OF_KIND = { staff: 'tanto', tanto: 'tanto', nag: 'chief', micro: 'chief', peak: 'chief', pr: 'sales', offer: 'sales', sales: 'sales', company: 'ops' };
+// 事務所の人のふだんの連絡：直前に使った文の形は避ける（会社名だけ違う同じ文が続かないように、数字と「」の中身を除いて覚える）
+const NoteSeen = [];
+function noteFresh(list) {
+  const key = t => t.replace(/「[^」]*」/g, '「」').replace(/^[^、！。]*?(さん|から|の|、)/, '');
+  const f = list.filter(t => !NoteSeen.includes(key(t)));
+  const t = pickOf(f.length ? f : list);
+  NoteSeen.push(key(t)); if (NoteSeen.length > 16) NoteSeen.shift();
+  return t;
+}
 function makeNote(kind, o = {}) {
   const me = dyn ? playerHouse(dyn) : null;
   const myName = me ? me.name : 'あなた';
   const stage = ownerStage(me);
   const n = { kind, gen: dyn ? dyn.gen : 1, from: null, rel: '', logo: null, mark: '', text: '' };
-  const fromStaff = () => { n.logo = `${AGENCY} マネージャー`; n.mark = 'マ'; };
+  const fromStaff = () => { const S = STAFF[STAFF_OF_KIND[kind] || 'tanto']; n.staff = STAFF_OF_KIND[kind] || 'tanto'; n.logo = S.short ? `${S.name}（${S.short}）` : `${AGENCY} ${S.name}`; n.mark = S.mark; };
   if (kind === 'dm') {
     n.from = fanAccount('dm', myName);
     const pool = NOTE_DM.concat(NOTE_DM_STAGE[stage], NOTE_DM_STAGE[stage]);
@@ -155,7 +176,7 @@ function makeNote(kind, o = {}) {
     n.text = pickOf(lines);
   } else if (kind === 'pr') {
     const [co, item] = pickOf(NOTE_PR);
-    fromStaff(); n.text = `${co}から「${item}」のPR案件のご相談が来ています`;
+    fromStaff(); n.text = noteFresh(SALES_PR_LINES(co, item));
   } else if (kind === 'art') {
     n.from = fanAccount('art', myName);
     n.text = pickOf(['ファンアートを描きました！見てもらえたら嬉しいです', `${myName}さんの絵、描きました！`, 'この前の配信の名場面を描きました！']);
@@ -164,23 +185,27 @@ function makeNote(kind, o = {}) {
     const yen = pickOf(stage >= 4 ? [1000, 2000, 5000, 10000] : stage >= 2 ? [300, 500, 1000, 2000] : [100, 300, 500]);
     n.text = `¥${yen.toLocaleString('ja-JP')}「${pickOf(NOTE_TIP_MSG)}」`;
   } else if (kind === 'offer') {
-    fromStaff(); n.text = `${NOTE_OFFER[stage]}から出演のご依頼が来ています`;
+    fromStaff(); n.text = noteFresh(SALES_OFFER_LINES(NOTE_OFFER[stage]));
   } else if (kind === 'press') {
     const m = NOTE_PRESS[stage];
     n.logo = m; n.mark = m.charAt(0); n.text = `${m}です。インタビューのお願いです`;
   } else if (kind === 'staff') {
-    fromStaff(); n.text = NOTE_STAFF[stage];
-  } else if (kind === 'nag' || kind === 'micro' || kind === 'peak') {
+    fromStaff(); n.text = noteFresh(STAFF_LINES[stage] || [NOTE_STAFF[stage]]);
+  } else if (kind === 'nag' || kind === 'micro' || kind === 'peak' || kind === 'tanto' || kind === 'sales' || kind === 'company') {
     fromStaff();
-  } else if (kind === 'company') {
-    n.logo = `${AGENCY} 運営`; n.mark = '運';
   }
   if (o.text && kind !== 'dm') n.text = o.text;
+  const S = n.staff && STAFF[n.staff];
+  // 名前は「佐伯（担当）」の短い形。担当とチーフはたまに名乗る。営業は毎回かならず名乗る
+  if (S && S.hello && n.text && !n.text.startsWith(S.hello) && !/^[…（]/.test(n.text) && !o.noHello && Math.random() < (S.helloP || 0)) n.text = S.hello + n.text;
   return n;
 }
 function noteHTML(n, when) {
   const K = NOTE_KIND[n.kind];
-  const pic = n.from ? (n.from.icon ? fanImg(n.from, 'nt-ava') : avaImg(n.from, 'happy', 'nt-ava')) : `<span class="nt-logo">${esc(n.mark || (n.logo || '?').replace(/^.*「/, '').charAt(0))}</span>`;
+  const SP = n.staff && typeof STAFF_PHOTO !== 'undefined' ? STAFF_PHOTO[n.staff] : null;       // 顔写真のある人は写真、ない人（運営）は苗字の漢字
+  const pic = n.from ? (n.from.icon ? fanImg(n.from, 'nt-ava') : avaImg(n.from, 'happy', 'nt-ava'))
+    : SP ? `<img class="nt-logo staff photo" src="${SP}" alt="">`
+      : `<span class="nt-logo${n.staff ? ' staff n' + Math.min(3, (n.mark || '').length) : ''}"${n.staff ? ` style="--sc:${STAFF[n.staff].c}"` : ''}>${esc(n.mark || (n.logo || '?').replace(/^.*「/, '').charAt(0))}</span>`;
   const who = n.from ? `${esc(n.from.name)}<small>${esc(n.from.handle)}${n.rel ? '・' + esc(n.rel) : ''}</small>` : esc(n.logo || '');
   return `<div class="nt-head"><span class="nt-kind">${K.label}</span><span class="nt-time">${when || 'たった今'}</span></div>`
     + `<div class="nt-body">${pic}<div class="nt-txt"><b>${who}</b><span>${esc(n.text)}</span></div></div>`;
@@ -222,13 +247,28 @@ function updateBell() {
   $('btnInbox').classList.toggle('has', Notify.unread > 0);
 }
 // 受信箱（ベルを押すと開く）
+// 事務所の人のカード（通知一覧で、その人の通知を押すと出る。全身の写真・名前・役・ひとこと）
+function staffHasCard(k) { return !!(k && typeof STAFF_BODY !== 'undefined' && STAFF_BODY[k]); }
+function openStaffCard(k) {
+  if (!staffHasCard(k)) return;
+  closeStaffCard();
+  const S = STAFF[k], el = document.createElement('div');
+  el.id = 'staffCard'; el.className = 'staff-card';
+  el.innerHTML = `<div class="sc-box" role="dialog" aria-label="${esc(S.name)}"><img class="sc-body" src="${STAFF_BODY[k]}" alt="">`
+    + `<div class="sc-txt"><small>ネオンボックス</small><b>${esc(S.name)}</b><i style="--sc:${S.c}">${esc(S.role)}</i><p>${esc(S.bio || '')}</p><span class="sc-close">とじる</span></div></div>`;
+  el.addEventListener('click', closeStaffCard);
+  document.body.appendChild(el);
+}
+function closeStaffCard() { const el = $('staffCard'); if (el) el.remove(); }
 function renderInbox() {
+  const L = $('inboxList');
+  if (L && !L.dataset.wired) { L.dataset.wired = '1'; L.addEventListener('click', e => { const li = e.target.closest('li[data-staff]'); if (li) openStaffCard(li.dataset.staff); }); }
   const list = $('inboxList');
   if (!Notify.items.length) {
     list.innerHTML = `<li class="nt-empty">まだ通知はありません。<br>人気者になると、DMやコラボのお誘いが届くようになります。</li>`;
     return;
   }
-  list.innerHTML = Notify.items.map(n => `<li class="note in${NOTE_KIND[n.kind].cls ? ' ' + NOTE_KIND[n.kind].cls : ''}" style="--nc:${NOTE_KIND[n.kind].c}">${noteHTML(n, `${n.gen}ヶ月目`)}</li>`).join('');
+  list.innerHTML = Notify.items.map(n => `<li class="note in${NOTE_KIND[n.kind].cls ? ' ' + NOTE_KIND[n.kind].cls : ''}${staffHasCard(n.staff) ? ' has-card' : ''}"${staffHasCard(n.staff) ? ` data-staff="${n.staff}"` : ''} style="--nc:${NOTE_KIND[n.kind].c}">${noteHTML(n, `${n.gen}ヶ月目`)}</li>`).join('');
 }
 function toggleInbox(open) {
   const p = $('inbox');

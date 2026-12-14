@@ -12,7 +12,7 @@
 ## 絶対に守ること
 
 - **架空であること**：実在のSNSのロゴ・名称・著名人の肖像、実在のVtuber事務所名やキャラクターを出さない。配信プラットフォーム固有の用語（スパチャ等）は使わず、汎用の「投げ銭」「同接」「登録者」を使う。ドメインは `tl.local`
-- **1ファイル**：成果物は `dist/sns-daifugo.html` 1枚。外部読み込みは Google Fonts だけ。画像はすべてコードで描く（キャンバス・SVG）
+- **1ファイル**：成果物は `dist/sns-daifugo.html` 1枚。外部読み込みは Google Fonts だけ。素材（立ち絵）は `tools/pack_tachie.py` で `src/js/21-looks-data.js` に data URL として埋め込む。それ以外の絵はコードで描く（キャンバス・SVG）
 - **公開先**：claude.ai のアーティファクト（URL は HANDOFF 参照）に `dist/sns-daifugo.html` をそのまま公開してきた。GitHub Pages で公開するなら `dist/` をそのまま置けばよい
 - **保存データの互換**：`localStorage` の `sns-daifugo:dynasty` に月末の状態を保存している。項目を増やすときは `ensureFollowers()`（dynasty.js）で古い保存を補う。古い保存が読めなくならないこと（`test/scenarios/oldsave.cjs` で確認）
 
@@ -34,6 +34,7 @@ node test/audit.cjs 390x844             # 全画面をひと通り撮る
 ## コードの約束
 
 - モジュールは `build.py` の順に1つの `<script type="module">` に連結される。前のモジュールの関数・定数はそのまま後ろから使える（import 不要）。新しいモジュールを足したら `build.py` の `parts` に並べる
+- 箱のメンバーの見た目は立ち絵（`ava.lk` ＝ `LOOKS` の番号）。名前・性別のタグは `dynasty.js` の `TALENTS` に同じ並びで持ち、名前と立ち絵は1対1で固定。`lookOf(a)` があれば `avatarCanvas` / `avatarURL` / `themeColor` は立ち絵から、なければドット絵（ファン・他の事務所）。素材の足し方は HANDOFF
 - `engine.js` と `dynasty.js` は Node からも `require` できるように、末尾で `module.exports` している。画面に依存する処理をここに入れない
 - 色はすべて `src/page.html` の `:root` のトークン（明るいモード）と `:root[data-mood="dark"]`（革命中の暗いモード）で持つ。CSS や JS に色を直書きしない（マークの色・ブランド色の定数は例外）
 - 文言の「規模」は持ち主の段階（①初配信期〜⑤看板）で変わる。札の文面を足すときは 5 段階ぶん（null で前の段階を引き継ぐ）を `23-posts.js` に書く

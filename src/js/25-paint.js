@@ -298,7 +298,7 @@ function paintPhotoPost(ctx, card, S, m, o) {
   ctx.globalAlpha = 0.35; ctx.fillStyle = '#ffffff';
   ctx.fillRect(px + pw - 70, py + 16, 46, 60); ctx.globalAlpha = 1;
   ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(px + pw - 48, py + 16, 3, 60); ctx.fillRect(px + pw - 70, py + 44, 46, 3);
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = !!lookOf(o.ava);
   ctx.drawImage(avatarCanvas(o.ava, m.expr), px + pw / 2 - 64 + 8, py + ph - 128, 128, 128);
   // 大きな話題ほどハートが舞う
   for (let k = 0; k < 2 + Math.floor(m.i / 2); k++) Icon.heart(ctx, px + 20 + rnd() * (pw - 40), py + 20 + rnd() * (ph - 60), 9 + rnd() * 8, 'rgba(255,79,163,0.75)');
@@ -396,7 +396,7 @@ function paintNewsPost(ctx, card, S, m, o) {
     ctx.globalAlpha = 0.7; ctx.fillRect(px + rnd() * pw, py + rnd() * ph, 3 + rnd() * 3, 2 + rnd() * 2);
   }
   ctx.globalAlpha = 1;
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = !!lookOf(o.ava);
   ctx.drawImage(avatarCanvas(o.ava, m.expr), px + pw - 128 + 6, py + ph - 128, 128, 128);
   // 見出し（白抜き・縁取り）
   const t = fitLines(ctx, m.title, 138, 3, 800, [20, 19, 18, 17, 16, 15], FONT_UI);
@@ -450,7 +450,7 @@ function paintLivePost(ctx, card, S, m, o) {
   }
   ctx.strokeStyle = '#14c27a'; ctx.lineWidth = 2; ctx.globalAlpha = 0.8;
   ctx.beginPath(); ctx.moveTo(px, py + ph - 30); ctx.lineTo(px + pw, py + ph - 30); ctx.stroke(); ctx.globalAlpha = 1;
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = !!lookOf(o.ava);
   ctx.drawImage(avatarCanvas(o.ava, m.expr), px + pw - 132, py + ph - 128, 128, 128);
   // LIVE と視聴者数
   pill(ctx, px + pw - 52, py + 8, 44, 19, '#ff2d55');
@@ -496,9 +496,9 @@ function paintLivePost(ctx, card, S, m, o) {
 // 特別な札の印（8＝VIRAL、J＝REVERSE、♠3＝COUNTER）
 function specialLabel(card) {
   const R = (typeof settings !== 'undefined' && settings && settings.rules) || {};
-  if (card.r === 8 && R.eightCut !== false) return { label: 'VIRAL', col: '#ff2d7a' };
-  if (card.r === 11 && R.elevenBack) return { label: 'REVERSE', col: '#8b5cff' };
-  if (card.r === 3 && card.s === 0 && R.spade3 !== false) return { label: 'COUNTER', col: '#0ea5b7' };
+  if (card.r === 8 && R.eightCut !== false) return { label: '8切り', col: '#ff2d7a' };
+  if (card.r === 11 && R.elevenBack) return { label: '11バック', col: '#8b5cff' };
+  if (card.r === 3 && card.s === 0 && R.spade3 !== false) return { label: 'スペ3返し', col: '#0ea5b7' };
   return null;
 }
 function paintSpecialBadge(ctx, card, S) {
@@ -542,13 +542,13 @@ function paintJokerCard(ctx, card, o) {
   ctx.save(); ctx.translate(132, 334); ctx.rotate(-0.12); ctx.fillText('● LIVE', 0, 0); ctx.restore();
   ctx.save(); ctx.translate(52, 320); ctx.rotate(0.1); ctx.fillText('重大発表', 0, 0); ctx.restore();
   // 乱れたアイコン
-  const av = avatarCanvas(o.ava, 'smug');
-  ctx.imageSmoothingEnabled = false;
+  const av = avatarCanvas(o.ava, 'smug'), avK = av.height / 32;   // 32 本の横帯にずらす
+  ctx.imageSmoothingEnabled = !!lookOf(o.ava);
   const ax = W / 2 - 64, ay = 136;
   for (let s = 0; s < 32; s++) {
     const off = (rnd() < 0.22 ? (rnd() - 0.5) * 22 : 0);
-    ctx.globalAlpha = 0.55; ctx.drawImage(av, 0, s, 32, 1, ax + off - 4, ay + s * 4, 128, 4);
-    ctx.globalAlpha = 1; ctx.drawImage(av, 0, s, 32, 1, ax + off, ay + s * 4, 128, 4);
+    ctx.globalAlpha = 0.55; ctx.drawImage(av, 0, s * avK, av.width, avK, ax + off - 4, ay + s * 4, 128, 4);
+    ctx.globalAlpha = 1; ctx.drawImage(av, 0, s * avK, av.width, avK, ax + off, ay + s * 4, 128, 4);
   }
   ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = 0.35; ctx.drawImage(av, ax + 4, ay, 128, 128);
@@ -636,7 +636,7 @@ function paintFactStamp() {
   ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 16; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   ctx.beginPath(); ctx.moveTo(C - 40, C - 12); ctx.lineTo(C - 10, C + 18); ctx.lineTo(C + 44, C - 38); ctx.stroke();
   ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center';
-  ctx.font = fnt(400, 21, FONT_DISPLAY); ctx.fillText('FACT CHECK', C, C + 60);
-  ctx.font = fnt(800, 17); ctx.fillText('ソースあります？', C, C - 54);
+  ctx.font = fnt(400, 21, FONT_DISPLAY); ctx.fillText('スペ3返し', C, C + 60);
+  ctx.font = fnt(800, 17); ctx.fillText('♠3の勝ち', C, C - 54);
   return c;
 }

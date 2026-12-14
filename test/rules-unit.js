@@ -115,5 +115,15 @@ const legalNames = (g, pi) => g.legalPlays(pi).map(p => p.cards.map(nm).join('+'
   ok(legalNames(g, 2).includes('♠Q'), '革命＋11バック中は Q が J より強い');
 }
 
+// 階段は4枚まで（SEQ_MAX）
+{
+  const C = (sv, r) => ({ id: sv * 13 + r, s: sv, r });
+  const g = setup([[C(0, 3), C(0, 4), C(0, 5), C(0, 6), C(0, 7), C(1, 9)], [C(1, 3)], [C(2, 3)], [C(3, 3)]]);
+  const seqs = g.legalPlays(0).filter(p => p.type === 'seq');
+  ok(seqs.length > 0 && Math.max(...seqs.map(p => p.n)) === 4, '階段は4枚まで: ' + seqs.map(p => p.n).join());
+  ok(seqs.some(p => p.n === 3) && seqs.some(p => p.n === 4), '3枚と4枚の階段は出せる');
+}
+
 console.log(`rules-unit: ${passes} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);
+

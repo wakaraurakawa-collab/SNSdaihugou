@@ -35,10 +35,10 @@ async function runDynasty(state) {
       await animatePowerChange(report);
       alive(tok);
       await sleep(650 * spd());
-      await showChronicle(report);
+      const next = await showChronicle(report);
       alive(tok);
-      if (report.playerDead) {
-        await showGameOver();
+      if (report.playerDead || next === 'year' || next === 'retire') {
+        await showGameOver(report.playerDead ? null : next);
         alive(tok);
         backToTitle(true);
         return;
@@ -88,7 +88,8 @@ async function playGeneration(tok) {
   clearHandLayer();
   Hand.keepN = 0;
   resetProps(true);
-  feedReset();
+  feedReset(); chatReset(); Guide.month = false;
+  document.body.classList.remove('waiting');
   renderTopbar(); renderDesk(); resetFaces(); renderMe(); renderSide(); setActive(-1); setButtonsForMode();
   layoutAll();
   updateChips();
@@ -100,7 +101,7 @@ async function playGeneration(tok) {
   let intro = Promise.resolve();
   const me = playerHouse(dyn);
   if (dyn.gen === 1) intro = proclaim('初配信', 'DEBUT', { gold: true, sub: `${esc(me.name)}（${esc(me.handle)}）、${AGENCY}${me.ki || 1}期生としてデビュー`, sound: 'chime' });
-  else if (eraStart) intro = proclaim(E.name, 'PHASE ' + E.en, { tone: 'violet', sub: E.desc, hold: 1700, sound: 'update' });
+  else if (eraStart) intro = newsFlash(dyn.era.key);   // 箱の流れが変わった月は、ニュース記事で知らせる
   intro = intro.then(() => stageUpProclaim(me));   // 投稿の規模が1段上がった月は、そのことを告げる
   intro = intro.then(pressureProclaim);     // 今月の順位しだいで卒業なら、そのことを告げる
   // 自分の札は先に描いておく（配る途中で止まらないように）
@@ -239,9 +240,9 @@ async function transfer(from, to, cards) {
 async function exchangePhase(tok) {
   const pairs = game.returnsNeeded();
   setAB('カード交換', pairs.length > 1 ? 'オワコン→覇権に2枚、過疎→人気者に1枚' : 'オワコン→覇権に2枚', '');
-  feedNote('<span class="cp-t"><b>ネタの献上</b>　下位の人が強い札を上位へ差し出します</span>');
+  feedNote('<span class="cp-t"><b>カード交換</b>　下位の人が強い札を上位へ差し出します</span>');
   addLog('カード交換', 'sys');
-  await proclaim('ネタの献上', 'TRADE', { tone: 'blue', sub: '下位の人が強い札（投稿ネタ）を上位へ差し出す', hold: 900 });
+  await proclaim('カード交換', 'TRADE', { tone: 'blue', sub: '下位の人が強い札を上位へ差し出す', hold: 900 });
   alive(tok);
   for (const t of game.tributes()) {
     alive(tok);
@@ -285,7 +286,9 @@ function humanChooseGive(nd) {
     feedNote(`${avaImg(seats[0], exprFor(0), 'cp-ava')}<span class="cp-t"><b>あなたの番</b>　${esc(seatName(nd.to))}に返す札を${nd.k}枚選ぼう</span>`, true);
     onSelectionChanged();
     Sound.play('turn');
+    showGuide();
     UI.finish = cards => {
+      clearGuide();
       UI.finish = null; UI.mode = null; Hand.interactive = false; Hand.hover = null;
       pressureTurnEnd();
       $('me').classList.remove('myturn');
@@ -313,8 +316,12 @@ function humanTurn() {
     setButtonsForMode();
     onSelectionChanged();
     Sound.play('turn');
+    if (legal.length) { turnFlash(); showGuide(); juiceTurn(Hand.cards); }
+    else if (guideReason() === 'debut') guideDM('debut', 'nopass');     // 出せなくてパスになるときも、担当がひとこと添える
     announce('あなたの番です。' + fieldText());
     UI.finish = play => {
+      clearGuide();
+      $('me').classList.remove('nopass-me');
       UI.finish = null; UI.mode = null; Hand.interactive = false; Hand.hover = null;
       for (const c of Hand.cards) { c.setDim(false); c.el.classList.remove('hover'); if (!play || !play.cards.includes(c.card)) { c.selected = false; c.setGlow(false); } }
       setButtonsForMode();
@@ -327,10 +334,14 @@ function humanTurn() {
     };
     if (window.__autoHuman) { const f = UI.finish; const ch = aiChoose(game.viewFor(0), 'normal', {}); setTimeout(() => { if (UI.finish === f) f(ch); }, 20); return; }
     if (!legal.length) {
-      setAB('出せるカードがありません', fieldText() + ' → パスします', 'warn');
+      // 出せる札がない：自分の番が来たこと・出せないこと・パスになることを、はっきり見せてから進む
+      setAB('出せる札がありません', fieldText() + ' → パスします', 'warn');
+      turnFlash('出せる札がありません', 'パスします', 'pass');
+      $('me').classList.add('nopass-me');
+      feedNote(`${avaImg(seats[0], exprFor(0), 'cp-ava')}<span class="cp-t"><b>あなたの番</b>　出せる札がないので、パスします</span>`, true);
       $('btnPlay').disabled = true; $('btnHint').disabled = true;
       const f = UI.finish;
-      setTimeout(() => { if (UI.finish === f) f(null); }, 1100 * Math.max(0.6, spd()));
+      setTimeout(() => { if (UI.finish === f) f(null); }, 1900 * Math.max(0.6, spd()));
     }
   });
 }
@@ -347,6 +358,14 @@ async function thinkMC(pi, budgetMs) {
   }
   return mcBest(ctx);
 }
+// 相手の強さは自動で決まる（プレイヤーには見せない・選ばせない）。成績が良ければ上がり、負けが込めば下がる（dynasty.js の opponentTier）。
+// 卒業が迫っている月はさらに下げる：最下位だけが卒業の月は 1 段まで、もっと厳しい月は全員よわい
+function cpuLevel(pi) {
+  const me = dyn ? playerHouse(dyn) : null;
+  let t = me ? opponentTier(me.history) : 2;
+  if (Pressure.on) t = Math.min(t, Pressure.level >= 2 ? 0 : 1);
+  return tierLevel(t, pi);
+}
 async function cpuTurn(pi) {
   setStatus(pi, '入力中', 'thinking');
   const t0 = performance.now();
@@ -354,8 +373,9 @@ async function cpuTurn(pi) {
   const wait = (340 + Math.random() * 520) * spd() * (view.top ? 1 : 1.15);
   const persona = temperPersona(seats[pi]);
   let choice;
-  if (settings.level === 'hard' && !Flow.skip) choice = await thinkMC(pi, Math.max(200, Math.min(520, wait)));
-  else choice = aiChoose(view, settings.level === 'hard' ? 'normal' : settings.level, persona);
+  const level = cpuLevel(pi);
+  if (level === 'hard' && !Flow.skip) choice = await thinkMC(pi, Math.max(200, Math.min(520, wait)));
+  else choice = aiChoose(view, level === 'hard' ? 'normal' : level, persona);
   await sleep(wait - (performance.now() - t0));
   setTyping(pi, false);
   return choice;
@@ -392,6 +412,7 @@ async function animPlay(e) {
   const { post, rects } = feedAddPost(h, e.play, e.eff, e.p, { rev: !!e.rev, fol: gain });
   logPost(e.p, e.play);
   const ps = [];
+  if (e.p === 0) setTimeout(() => juiceLanded(post.el, e.play.rank >= 14 || e.play.n >= 2 || !!(e.eff && (e.eff.eightCut || e.eff.revolution != null))), 330 * spd());
   if (e.p === 0) {
     for (const c of cards) {
       Hand.cards.splice(Hand.cards.indexOf(c), 1);
@@ -415,39 +436,40 @@ async function animPlay(e) {
   popReaction(e.play, !!e.rev, h);
   bumpFollowers(e.p, h, gain);
   liveKickForPlay(e.p, e.play, !!e.rev, e.eff);      // 同接が跳ねる
+  chatOnPlay(e, h);                                   // コメント欄が反応する
   if (e.p === 0) { notifyOnPost(e.play, !!e.rev, e.eff, h); pressureOnPost(e.play, !!e.rev, e.eff, h, lead); }
   if (e.play.cards.some(c => c.r === 16)) { glitchStage(); Sound.play('glitch'); }
-  if (e.play.type === 'seq') banner(`連続投稿 THREAD・${e.play.n}連投`, 1300);
+  if (e.play.type === 'seq') banner(`階段・${e.play.n}枚`, 1300);
   const eff = e.eff;
   if (eff.revolution !== undefined) {
     Sound.play('update');
     setFeltMood(eff.revolution);
     showUpdatePanel(eff.revolution);
-    addLog(eff.revolution ? '革命！ アルゴリズム更新で強さが逆転' : '革命返し！ 強さが元に戻った', 'fx');
+    addLog(eff.revolution ? '革命！ 強さが逆転' : '革命返し！ 強さが元に戻った', 'fx');
     const E = ERA_DEFS[dyn.era.key];
-    await proclaim(eff.revolution ? '革命' : '革命返し', eff.revolution ? 'SYSTEM UPDATE' : 'ROLLBACK', { big: true, tone: 'blue', progress: true, sub: (eff.revolution ? 'アルゴリズム更新：強さが逆転した' : 'アルゴリズムが元に戻った') + (E.revBonus ? `・${esc(seatName(e.p))}は勢い+${E.revBonus}` : ''), hold: 1400, sound: null });
+    await proclaim(eff.revolution ? '革命' : '革命返し', eff.revolution ? 'REVOLUTION' : 'COUNTER REVOLUTION', { big: true, tone: 'blue', progress: true, sub: (eff.revolution ? '強さが逆転した：3がいちばん強く、2がいちばん弱い' : '強さが元に戻った') + (E.revBonus ? `・${esc(seatName(e.p))}は勢い+${E.revBonus}` : ''), hold: 1400, sound: null });
     if (Hand.cards.length) { sortHandCards(); relayoutHand(460); }
   }
   if (eff.lock) {
     updateChips();
-    const lk = eff.lock.map(s => suitHtml(s) + SNS_SUIT[s].ja).join(' ');
-    addLog('縛り（ジャンル固定）：' + lk, 'fx');
-    await Promise.all([showLock(eff.lock), proclaim('縛り', 'GENRE LOCK', { small: true, tone: 's' + eff.lock[0], sub: lk + ' しか出せない（ジャンル固定）', hold: 900 })]);
+    const lk = eff.lock.map(s => suitHtml(s)).join(' ');
+    addLog('縛り：' + lk, 'fx');
+    await Promise.all([showLock(eff.lock), proclaim('縛り', 'LOCK', { small: true, tone: 's' + eff.lock[0], sub: '場が流れるまで ' + lk + ' しか出せない', hold: 900 })]);
   }
   const clearsNow = eff.eightCut || eff.spade3;
   if (eff.rankLock && !clearsNow) {
     const nx = stairsNext();
-    addLog(`階段縛り（連番シリーズ）：次は${esc(rankWord(nx))}`, 'fx');
-    await Promise.all([showStairs(eff.rankLock.from, eff.rankLock.to, nx), proclaim('階段縛り', 'SERIES', { small: true, tone: 'pink', sub: `次は ${rankWord(nx)} だけ出せる（連番投稿）`, hold: 900 })]);
+    addLog(`階段縛り：次は${esc(rankWord(nx))}`, 'fx');
+    await Promise.all([showStairs(eff.rankLock.from, eff.rankLock.to, nx), proclaim('階段縛り', 'STAIRS LOCK', { small: true, tone: 'pink', sub: `次は ${rankWord(nx)} だけ出せる`, hold: 900 })]);
   } else if (!eff.rankLock && !clearsNow && game.field.rankLock && Stairs.on && Stairs.ranks) {
     await climbStairs(Stairs.ranks.cur, e.play.rank, stairsNext());
   }
   if (eff.elevenBack) {
-    addLog('11バック：タイムライン逆転', 'fx');
-    await Promise.all([showBackSign(), proclaim('11バック', 'REVERSE', { small: true, tone: 'violet', sub: 'タイムライン逆転：場が流れるまで強さが逆転', hold: 900, sound: null })]);
+    addLog('11バック：場が流れるまで強さが逆転', 'fx');
+    await Promise.all([showBackSign(), proclaim('11バック', 'J BACK', { small: true, tone: 'violet', sub: '場が流れるまで強さが逆転', hold: 900, sound: null })]);
   }
-  if (eff.spade3) { addLog('スペ3返し：ファクトチェック', 'fx'); await Promise.all([factCheckStamp(), proclaim('スペ3返し', 'FACT CHECK', { tone: 'teal', sub: '「ソースあります？」ジョーカーを論破した', sound: null })]); }
-  if (eff.eightCut) { addLog('8切り：バズって話題をかっさらった', 'fx'); await Promise.all([viralStrike(), proclaim('8切り', 'VIRAL', { tone: 'pink', sub: 'TREND TAKEOVER：話題をかっさらった', sound: null, hold: 850 })]); }
+  if (eff.spade3) { addLog('スペ3返し：♠3でジョーカーに勝った', 'fx'); await Promise.all([factCheckStamp(), proclaim('スペ3返し', 'SPADE 3', { tone: 'teal', sub: '♠3でジョーカーに勝った。場が流れる', sound: null })]); }
+  if (eff.eightCut) { addLog('8切り：場が流れた', 'fx'); await Promise.all([viralStrike(), proclaim('8切り', '8 CUT', { tone: 'pink', sub: '場が流れて、出した人からもう一度', sound: null, hold: 850 })]); }
   updateChips();
 }
 
@@ -455,6 +477,7 @@ async function animPass(e) {
   if (e.p !== 0) setStamp(e.p, 'PASS', 'pass');
   Sound.play('pass');
   facePass(e.p);
+  chatOnPass(seats[e.p]);
   statsPass(seats[e.p]);
   if (e.p === 0) pressureOnPass();
   liveKick(e.p, -(0.04 + 0.035 * Math.min(4, Faces.streak[e.p] || 0)));   // パスが続くと見ている人が離れていく
@@ -466,12 +489,14 @@ async function animClear(e) {
   // 最後に出した人が話題をさらった（勝ち誇り）
   const winner = Holder.seat;
   if (winner >= 0 && game.active[winner]) faceMood(winner, 'smug');
+  chatOnClear(winner >= 0 ? seats[winner] : null);     // コメント欄：流した人へ
   if (e.why === 'pass') addLog('— 話題終了 —', 'sys');
   await sleep((e.why === 'pass' ? 380 : 140) * spd());
   clearPassMarks();
   setHolder(-1);
   const ps = [hideLock(), hideBackSign(), hideStairs()];
   if (Feed.posts.length) Sound.play('sweep');
+  if (winner === 0 && Feed.posts.length) juiceClear($('feedBody'));
   ps.push(feedClear(e.why));
   await Promise.all(ps);
   updateChips();
@@ -483,15 +508,17 @@ async function animFinish(e) {
   if (e.p !== 0) { setStamp(e.p, e.foul ? '反則' : `${e.pos}位`, e.foul ? 'bad' : 'rank'); if (Wins[e.p]) Wins[e.p].el.classList.add('out'); }
   addLog(e.foul ? `<b>${esc(label)}</b>：反則上がり（最下位）` : `<b>${esc(label)}</b>：${e.pos}位${e.last ? '' : 'であがり'}`, 'fx');
   faceMood(e.p, e.foul || e.last ? 'panic' : e.pos === 1 ? 'smug' : 'happy');
+  chatOnFinish(e, seats[e.p]);
   // ネタを出し切ったら配信終了（1位は最後にひと盛り上がり）
   if (e.last) liveEnd(e.p);
   else liveEndAfter(e.p, e.foul ? -0.5 : e.pos === 1 ? 0.8 : 0.35, 1600);
   if (e.p === 0 && e.pos === 1 && !e.foul) notifyTopMonth();
   pressureOnFinish(e);
+  if (e.foul && e.p === 0) pressureOnFoul();          // 運営からお怒りの連絡
   if (e.last) return;
   if (e.foul) { Sound.play('thud'); await proclaim('反則上がり', 'VIOLATION', { tone: 'red', sub: `${esc(label)}は規約違反で最下位` }); }
-  else { Sound.play('chime'); await proclaim('あがり', 'ALL POSTED', { gold: e.pos === 1, sub: `${esc(label)}　${e.pos}位（ネタを出し切った）`, sound: null }); }
-  if (e.p === 0) { setAB(e.foul ? '反則上がり…' : `${e.pos}位であがり`, 'ほかの人の勝負を見届けましょう', e.foul ? 'warn' : 'good'); setButtonsForMode(); }
+  else { Sound.play('chime'); await proclaim('あがり', 'ALL POSTED', { gold: e.pos === 1, sub: `${esc(label)}　${e.pos}位（手札を出し切った）`, sound: null }); }
+  if (e.p === 0) { setAB(e.foul ? '反則上がり…' : `${e.pos}位であがり`, 'ほかの人の勝負を見届けましょう', e.foul ? 'warn' : 'good'); setButtonsForMode(); if (!e.foul) { afterStart(e.pos === 1 ? 'top' : 'mid'); juiceFinish(e.pos); } }
 }
 
 async function animMiyako(e) {
@@ -499,14 +526,15 @@ async function animMiyako(e) {
   if (e.p !== 0) { setStamp(e.p, '陥落', 'bad'); if (Wins[e.p]) Wins[e.p].el.classList.add('out'); }
   addLog(`<b>${esc(label)}</b>：覇権陥落（オワコン）`, 'fx');
   pressureOnFinish(e, true);
+  chatOnFall(seats[e.p]);
   faceMood(e.p, 'panic');
   liveEndAfter(e.p, -0.65, 1400);
-  await proclaim('覇権陥落', 'DOWNFALL', { tone: 'red', sub: `前の月の覇権 ${esc(label)} が1位を逃してオワコンに` });
+  await proclaim('都落ち', 'DOWNFALL', { tone: 'red', sub: `前の月の1位（覇権）${esc(label)} が1位を逃して最下位（オワコン）に` });
   const cs = e.cards.map(c => CE[c.id]);
   if (e.p === 0) {
     Hand.cards = [];
     await Promise.all(cs.map((c, i) => { toFly(c); c.selected = false; c.setGlow(false); c.setDim(false); return moveCE(c, { y: Stage.H + 120, rot: c.st.rot + (i % 2 ? 14 : -14), o: 0 }, { delay: i * 35, duration: 560 }).then(() => detach(c)); }));
-    setAB('覇権陥落…', 'ほかの人の勝負を見届けましょう', 'warn'); setButtonsForMode();
+    setAB('覇権陥落…', 'ほかの人の勝負を見届けましょう', 'warn'); setButtonsForMode(); afterStart('fall');
   } else setBacks(Wins[e.p], 0);
   updateCounts();
 }

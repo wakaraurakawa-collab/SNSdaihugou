@@ -5,11 +5,13 @@
 const Pending = { ava: null, roma: 'me', tail: '' };
 const HANDLE_TAILS = ['', '_ch', '_tv', '_live', 'chan', '_official', '_oo'];
 function randomUnusedName() {
-  const best = store.get('best', null);
+  const best = bestRecord('best');
   const pool = INFLUENCER_NAMES.filter(n => !best || n[0] !== best.name);
   return pool[Math.floor(Math.random() * pool.length)];
 }
 function romaFor(name) {
+  const T = TALENTS.find(t => t.name === name);
+  if (T) return T.roma;
   const hit = INFLUENCER_NAMES.find(n => n[0] === name);
   if (hit) return hit[1];
   const slug = name.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 12);
@@ -20,16 +22,29 @@ function syncHandle() {
   Pending.roma = romaFor(($('houseName').value || '').trim());
   $('handleLine').textContent = pendingHandle();
 }
+// 見た目＝立ち絵。名前は立ち絵とセット（タレント名）で、押すたびに次のタレントへ。名前はあとから打ち直せる
+function showPendingAva() {
+  const a = Pending.ava, T = TALENTS[a.lk];
+  $('avaPreview').innerHTML = `<span class="tachie-card" style="--th:${themeColor(a)}"><img src="${lookFullURL(a)}" alt=""></span>`;
+  $('houseName').value = T.name;
+  syncHandle();
+}
 function rerollAvatar() {
   Pending.ava = makeAvatar(Math.random);
-  $('avaPreview').innerHTML = avaImg({ ava: Pending.ava }, 'happy', 'title-ava', null, true);
+  Pending.ava.lk = Math.floor(Math.random() * LOOKS.length);
+  showPendingAva();
+}
+function nextLook() {
+  if (!Pending.ava) return rerollAvatar();
+  Pending.ava.lk = (Pending.ava.lk + 1) % LOOKS.length;
+  showPendingAva();
 }
 function rerollName() {
-  const [base] = randomUnusedName();
-  $('houseName').value = base;
   Pending.tail = HANDLE_TAILS[Math.floor(Math.random() * HANDLE_TAILS.length)];
   syncHandle();
 }
+// 素材（LOOKS）とタレント表（TALENTS）の並びがずれていないか
+if (LOOKS.length !== TALENTS.length || LOOKS.some((L, i) => L.k !== TALENTS[i].k)) console.error('LOOKS と TALENTS の並びが合っていません');
 function validDyn(d) {
   if (!(d && !d.over && Array.isArray(d.houses) && d.houses.some(h => h.isPlayer) && typeof d.gen === 'number' && d.era && ERA_DEFS[d.era.key])) return null;
   // 古い記録（アイコンのない家）は使わない
@@ -57,7 +72,7 @@ function openTitle(fresh, saved) {
     const p = savedDyn.houses.find(h => h.isPlayer);
     rb.innerHTML = `続きから：${esc(p.name)}・${savedDyn.gen}ヶ月目（勢い${p.power}・登録者${fmtCount(p.followers || 0)}人）`;
   }
-  const best = store.get('best', null);
+  const best = bestRecord('best');
   $('recordLine').textContent = best ? `これまでの最長：${best.name} ${best.gens}ヶ月（最高の勢い${best.maxPower}${best.followers != null ? `・登録者${fmtCount(best.followers)}人` : ''}）` : '';
   $('app').classList.add('at-title');
   resetProps();
@@ -67,7 +82,7 @@ function openTitle(fresh, saved) {
 }
 
 function wireUI() {
-  $('avaPick').onclick = () => { rerollAvatar(); Sound.resume(); Sound.play('select'); };
+  $('avaPick').onclick = () => { nextLook(); Sound.resume(); Sound.play('select'); };
   $('nameDice').onclick = () => { rerollName(); rerollAvatar(); Sound.resume(); Sound.play('select'); };
   $('houseName').addEventListener('input', syncHandle);
   $('setupForm').addEventListener('submit', e => {
@@ -75,11 +90,17 @@ function wireUI() {
     Sound.resume();
     readSetupForm();
     let name = ($('houseName').value || '').trim();
-    if (!name) { name = randomUnusedName()[0]; syncHandle(); }
-    const state = createDynasty({ houseName: name, roma: Pending.roma, handle: pendingHandle(), ava: Pending.ava });
-    store.set('dynasty', null);
-    runDynasty(state);
+    if (!name) { name = TALENTS[Pending.ava.lk].name; $('houseName').value = name; syncHandle(); }
+    const begin = () => {
+      const state = createDynasty({ houseName: name, roma: Pending.roma, handle: pendingHandle(), ava: Pending.ava, mode: settings.mode });
+      store.set('dynasty', null);
+      runDynasty(state);
+    };
+    // はじめてのデビューの前に、大富豪のルールをざっくり説明する（自動テストでは出さない）
+    if (!store.get('rulesSeen') && !navigator.webdriver) openRules(begin, true); else begin();
   });
+  $('btnRulesTitle').onclick = () => openRules(null, false);
+  wireRules();
   $('btnResume').onclick = () => {
     Sound.resume();
     readSetupForm();
@@ -140,6 +161,7 @@ function toggleSelect(c, value) {
   c.selected = value;
   c.setGlow(value);
   Sound.play('select');
+  juiceSelect(c, value);
   onSelectionChanged();
   relayoutHand(130);
 }
@@ -195,14 +217,16 @@ function setupInput() {
         $('btnPlay').classList.add('btn-warn');
         return;
       }
+      if (UI.finish) juicePost($('btnPlay'));
       UI.finish && UI.finish(r.play);
     } else if (UI.mode === 'give') {
       const sel = selectedCards();
       if (sel.length === UI.giveK && UI.finish) UI.finish(sel);
     }
   };
-  $('btnPass').onclick = () => { if (UI.mode === 'play' && game.canPass(0) && UI.finish) UI.finish(null); };
+  $('btnPass').onclick = () => { if (UI.mode === 'play' && game.canPass(0) && UI.finish) { juicePass($('btnPass')); UI.finish(null); } };
   $('btnHint').onclick = showHint;
+  $('btnThanks').onclick = afterThanks;
   $('btnSkip').onclick = () => { Flow.skip = true; Tween.flush(); setButtonsForMode(); };
 
   window.addEventListener('keydown', e => {
@@ -250,9 +274,9 @@ const FontState = { okAtPaint: false };
 const FONT_CHECKS = ['400 40px "Dela Gothic One"', '800 14px "M PLUS Rounded 1c"'];
 async function loadFonts() {
   if (!document.fonts || !document.fonts.load) return;
-  const glyphs = cardGlyphs() + 'SNS大富豪タイムライン逆転アルゴリズム更新済み強さが逆転中（革命）次はジャンル固定#共感#トーク#告知#企画';
+  const glyphs = cardGlyphs() + 'SNS大富豪強さ逆転中（革命返し）次はこのマークだけ縛り階段11バック8切りスペ3#共感#トーク#告知#企画';
   const jobs = [
-    document.fonts.load('400 40px "Dela Gothic One"', 'AJQK0123456789JOKERVIRALREVERSECOUNTERSNS大富豪PASSFACTCHECK11BACK—♠位反則都落ち卒業陥落'),
+    document.fonts.load('400 40px "Dela Gothic One"', 'AJQK0123456789JOKERVIRALREVERSECOUNTERSNS大富豪PASSFACTCHECK11BACK—♠位反則都落ち卒業陥落8切りバックスペ3返し革命縛り階段の勝ち交換'),
     document.fonts.load('800 14px "M PLUS Rounded 1c"', glyphs),
     document.fonts.load('700 12px "M PLUS Rounded 1c"', glyphs),
     document.fonts.load('500 10px "M PLUS Rounded 1c"', glyphs),
@@ -297,7 +321,7 @@ async function boot(hotData) {
     const r = c.el.getBoundingClientRect();
     return { x: r.left + r.width * 0.25, y: r.top + r.height * 0.3 };
   };
-  window.__dyn = { cardScreen, get dyn() { return dyn; }, get game() { return game; }, get seats() { return seats; }, Flow, UI, Hand, Wins, Feed, Holder, Lock, Stairs, BackSign, UpdatePanel, Lay, Stage, settings, runDynasty, createDynasty, makeHouse, makeAvatar, avatarURL, Faces, CE, Me, Fol, Clock, curFollowers, followerGain, cardTitleFor, trendWordsFor, postInfo, faceURL, layoutAll, fx: { animatePowerChange, showLock, hideLock, showStairs, climbStairs, hideStairs, showBackSign, hideBackSign, showUpdatePanel, setFeltMood, viralStrike, factCheckStamp, glitchStage, faceMood, facePass, proclaim, feedAddPost, setPower, setStamp, feedClear, addTrendRow, bumpFollowers, floatFol, liveKick, liveEnd, viewerBase, pushNote, makeNote, toggleInbox }, Notify, Pressure, powerOutlook, fanIconURL, fanIconKinds: Object.keys(FAN_ICONS) };
+  window.__dyn = { After, afterStart, afterThanks, makeNote, pushNote, feedAddPost, openRules, newsFlash, pressureOnFoul, chatOnFinish, cardScreen, get dyn() { return dyn; }, get game() { return game; }, get seats() { return seats; }, Flow, UI, Hand, Wins, Feed, Holder, Lock, Stairs, BackSign, UpdatePanel, Lay, Stage, settings, runDynasty, createDynasty, makeHouse, makeAvatar, avatarURL, Faces, CE, Me, Fol, Clock, curFollowers, followerGain, cardTitleFor, trendWordsFor, postInfo, faceURL, layoutAll, fx: { animatePowerChange, showLock, hideLock, showStairs, climbStairs, hideStairs, showBackSign, hideBackSign, showUpdatePanel, setFeltMood, viralStrike, factCheckStamp, glitchStage, faceMood, facePass, proclaim, feedAddPost, setPower, setStamp, feedClear, addTrendRow, bumpFollowers, floatFol, liveKick, liveEnd, viewerBase, pushNote, makeNote, toggleInbox }, Notify, Pressure, powerOutlook, fanIconURL, fanIconKinds: Object.keys(FAN_ICONS) };
 }
 
 // 公開ページの更新時にもアカウントの記録を引き継ぐ

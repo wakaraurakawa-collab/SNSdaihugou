@@ -266,6 +266,18 @@ img.ava.pop { animation: avaPop .36s cubic-bezier(.3,1.6,.5,1); }
 .cover { position: absolute; left: 0; right: 0; top: 0; height: 30px; background: linear-gradient(115deg, color-mix(in srgb, var(--th) 85%, white), var(--th) 45%, color-mix(in srgb, var(--th) 35%, var(--win-bg))); }
 .cover::after { content: ""; position: absolute; inset: 0; background-image: radial-gradient(rgba(255,255,255,0.35) 1px, transparent 1.4px); background-size: 9px 9px; opacity: 0.5; }
 .w-prof { position: relative; display: flex; align-items: flex-end; gap: 8px; margin-top: 12px; min-width: 0; }
+/* 立ち絵（素材）：アイコンはなめらかに。大きい窓では右側に立ち絵を出し、下へ向かって薄くする */
+img.ava.ph, .tab-ico.ph { image-rendering: auto; }
+.w-tachie { display: none; position: absolute; z-index: 0; right: 0; top: 3px; height: 178%; width: 44%; object-fit: cover; object-position: 50% 0; pointer-events: none; -webkit-mask-image: linear-gradient(to bottom, #000 34%, transparent 58%), linear-gradient(to right, transparent 0, #000 34%); -webkit-mask-composite: source-in; mask-image: linear-gradient(to bottom, #000 34%, transparent 58%), linear-gradient(to right, transparent 0, #000 34%); mask-composite: intersect; }
+.rwin.sz-l:not(.slim) .w-prof { padding-right: 34%; }
+.rwin.sz-l:not(.slim) .w-row, .rwin.sz-l:not(.slim) .w-meta { text-shadow: 0 0 3px var(--win-bg), 0 0 6px var(--win-bg); }
+.rwin.sz-l:not(.slim) .w-tachie { display: block; }
+.win-body > .w-stats, .win-body > .w-meta { position: relative; z-index: 1; }
+.tachie-card { display: block; width: 104px; height: 150px; border-radius: 16px; overflow: hidden; background: linear-gradient(180deg, color-mix(in srgb, var(--th) 22%, white), color-mix(in srgb, var(--th) 62%, white)); box-shadow: 0 0 0 3px #fff, 0 0 26px color-mix(in srgb, var(--th, #ff4fa3) 60%, transparent); transition: transform .2s; }
+.tachie-card img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; padding: 6px 4px 0; }
+.ava-pick:hover .tachie-card { transform: scale(1.03) rotate(-1.5deg); }
+.gameover .go-ava.tachie { width: 170px; height: 230px; }
+.gameover .go-ava .go-tachie { display: block; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; filter: grayscale(0.9) brightness(0.9); }
 .w-prof .pava { flex: none; }
 img.ava.w-ava { width: 66px; height: 66px; box-shadow: 0 0 0 3px var(--win-bg), 0 0 14px color-mix(in srgb, var(--th) 60%, transparent); }
 .w-prof .pava::after { min-width: 22px; height: 22px; right: -5px; top: -3px; font-size: 13px; line-height: 22px; }
@@ -353,7 +365,25 @@ img.ava.fan { image-rendering: auto; background: #fff; }
 @keyframes noteNudge { 25% { translate: -4px 0; } 50% { translate: 4px 0; } 75% { translate: -2px 0; } }
 /* 運営からの不穏な連絡：暗く、ゆっくり */
 .note.ominous { background: linear-gradient(135deg, rgba(17,13,25,0.97), rgba(40,15,27,0.97)); border-color: rgba(255,70,100,0.3); box-shadow: 0 12px 30px rgba(0,0,0,0.6), 0 0 26px rgba(255,40,70,0.16); animation-duration: .9s; }
-.note.ominous .nt-logo { background: #231d2e; color: #b9b1cc; border: 1px solid rgba(255,255,255,0.14); }
+.nt-logo.staff { border-radius: 6px; background: var(--sc); border: 1px solid rgba(0,0,0,0.18); box-shadow: inset 0 0 0 2px rgba(255,255,255,0.16); font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif; font-weight: 700; font-size: 18px; color: #f4f1ea; }
+.nt-logo.staff.photo { display: block; object-fit: cover; padding: 0; background: #ddd; border: 1px solid rgba(0,0,0,0.2); box-shadow: none; border-radius: 6px; image-rendering: auto; }
+.inbox-list .note.has-card { cursor: pointer; }
+.staff-card { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 18px; background: var(--shadow-strong); animation: scIn 0.16s ease-out; }
+@keyframes scIn { from { opacity: 0; } }
+.sc-box { display: flex; width: min(400px, 100%); border-radius: 10px; overflow: hidden; background: var(--panel-solid); border: 1px solid var(--line-strong); box-shadow: 0 20px 50px var(--shadow-strong); color: var(--text); }
+.sc-body { flex: none; width: 44%; aspect-ratio: 3 / 4; object-fit: cover; display: block; }
+.sc-txt { flex: 1; min-width: 0; padding: 14px 14px 12px; display: flex; flex-direction: column; gap: 3px; }
+.sc-txt small { font-size: 10.5px; letter-spacing: 0.08em; color: var(--text-faint); }
+.sc-txt b { font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif; font-size: 26px; font-weight: 700; line-height: 1.2; }
+.sc-txt i { align-self: flex-start; font-style: normal; font-size: 11.5px; font-weight: 700; color: var(--sc); border: 1px solid var(--sc); border-radius: 4px; padding: 1px 6px; }
+.sc-txt p { margin: 8px 0 0; font-size: 12.5px; line-height: 1.6; color: var(--text-dim); }
+.sc-close { margin-top: auto; align-self: flex-end; font-size: 11px; color: var(--text-faint); }
+.nt-logo.staff.n2 { font-size: 13.5px; letter-spacing: -0.04em; }
+.nt-logo.staff.n3 { font-size: 10px; letter-spacing: -0.06em; white-space: nowrap; }
+#notes.strip .nt-logo.staff.n2 { font-size: 12px; }
+#notes.strip .nt-logo.staff.n3 { font-size: 9px; }
+.note.ominous .nt-logo.staff { background: var(--sc); color: #d9d4e6; }
+.note.ominous .nt-logo:not(.staff) { background: #231d2e; color: #b9b1cc; border: 1px solid rgba(255,255,255,0.14); }
 .note.ominous .nt-txt b { color: #ece6f6; }
 .note.ominous .nt-txt b small, .note.ominous .nt-time { color: #8f86a6; }
 .note.ominous .nt-txt span { color: #d9d2e6; }
@@ -510,6 +540,9 @@ img.ava.fan { image-rendering: auto; background: #fff; }
 .p-time { flex: none; }
 .p-kind { margin-left: auto; flex: none; padding: 0 7px; border-radius: 9px; font-size: 10.5px; font-weight: 800; color: var(--c1); background: color-mix(in srgb, var(--c1) 14%, transparent); }
 .p-text { font-size: 14px; font-weight: 700; color: var(--text); line-height: 1.4; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; transition: font-size .3s; }
+.p-body { font-size: 12.5px; font-weight: 500; color: var(--text-dim); line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; margin-top: 1px; }
+.p-body .tag { color: var(--tag-ink); font-weight: 700; font-size: 0.92em; }
+.post:not(.lv0) .p-body { display: none; }
 .p-text .tag { color: var(--tag-ink); font-weight: 700; margin-left: 4px; font-size: 0.86em; }
 .p-cards { display: flex; align-items: flex-end; padding-top: 2px; min-height: 0; }
 .p-card { position: relative; flex: none; width: calc(var(--th0) * 0.7143); height: var(--th0); border-radius: 7.3% / 5.2%; overflow: hidden; background: #0c1024; box-shadow: 0 5px 14px var(--card-shadow); transition: width .32s, height .32s, margin .32s; }
@@ -540,7 +573,7 @@ img.ava.fan { image-rendering: auto; background: #fff; }
 .post.lv2 .p-card + .p-card { margin-left: var(--ov2, 3px); }
 .post.lv2 .p-head b { font-size: 12px; }
 .post.viral { animation: shakeX .45s ease 2; }
-.post.viral::after { content: "VIRAL"; position: absolute; right: 12px; top: 8px; padding: 2px 10px; border-radius: 8px; font-family: var(--font-display); font-size: 13px; color: #fff; background: linear-gradient(90deg, #ff2d7a, #ffb02e); box-shadow: 0 0 16px rgba(255,45,122,0.8); }
+.post.viral::after { content: "8切り"; position: absolute; right: 12px; top: 8px; padding: 2px 10px; border-radius: 8px; font-family: var(--font-display); font-size: 13px; color: #fff; background: linear-gradient(90deg, #ff2d7a, #ffb02e); box-shadow: 0 0 16px rgba(255,45,122,0.8); }
 @keyframes shakeX { 0%, 100% { transform: none; } 20% { transform: translateX(-5px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
 .post.debunked .p-cards, .post.debunked .p-text { filter: grayscale(0.85) brightness(0.7); }
 .fact { position: absolute; z-index: 4; width: 92px; height: 92px; pointer-events: none; animation: stampIn .3s cubic-bezier(.4,1.6,.6,1) both; filter: drop-shadow(0 6px 10px rgba(0,0,0,0.45)); }
@@ -747,6 +780,172 @@ img.ava.fan { image-rendering: auto; background: #fff; }
 @keyframes typing { 0%, 60%, 100% { opacity: 0.25; transform: none; } 30% { opacity: 1; transform: translateY(-2px); } }
 
 /* 宣言（通知のポップアップ） */
+/* 配信のコメント欄：タイムラインの右側を小さく流れる（読ませない・さわれない） */
+:root { --tip-1: #2f7dea; --tip-2: #12a594; --tip-3: #d99a00; --tip-4: #e8672a; --tip-5: #e02f4f; }
+/* ほかのメンバーの窓は、顔・名前・手札の枚数だけ（登録者・同接・勢い・肩書きは出さない） */
+.rwin .w-fol, .rwin .w-live, .rwin .pow-gauge, .rwin .w-meta, .rwin .w-handle, .rwin .win-url, .rwin .w-badge { display: none !important; }
+.rwin .backs { display: none !important; }
+.rwin .w-hand { align-items: baseline; }
+.rwin.sz-l .w-count { font-size: 34px; line-height: 1; }
+.rwin.sz-l .w-hand small { font-size: 14px; }
+.rwin.sz-l .w-tachie { height: 132%; width: 52%; -webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent 96%), linear-gradient(to right, transparent 0, #000 26%); mask-image: linear-gradient(to bottom, #000 62%, transparent 96%), linear-gradient(to right, transparent 0, #000 26%); }
+.rwin .w-count { font-size: 22px; font-weight: 800; }
+.rwin.sz-m .w-count { font-size: 19px; }
+.rwin .w-hand small { font-size: 11px; font-weight: 800; color: var(--text-dim); }
+.rwin .w-hand::before { content: "手札"; font-size: 10px; font-weight: 800; color: var(--text-faint); margin-right: 2px; }
+/* タイムラインの中身：左が場（投稿）、右がコメント欄。重ならない */
+.feed-main { flex: 1; min-height: 0; display: flex; }
+.feed-main > .feed-body { flex: 1; min-width: 0; }
+.chat-col { flex: none; width: clamp(118px, 34%, 240px); display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--win-line); background: color-mix(in srgb, var(--violet) 7%, var(--win-bg)); }
+.chat-h { flex: none; display: flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; font-size: 10px; font-weight: 800; letter-spacing: 0.06em; color: var(--text-dim); border-bottom: 1px solid var(--win-line); }
+.chat-h i { width: 6px; height: 6px; border-radius: 50%; background: #ff4f6d; animation: blink 1.4s infinite; }
+#liveChat { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; overflow: hidden; pointer-events: none; font-size: 10px; line-height: 1.3; color: var(--text); padding: 4px 2px 5px; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 12%); mask-image: linear-gradient(to bottom, transparent 0, #000 12%); }
+/* いまの場の札（いちばん上の投稿）をはっきり、流れていく下の投稿は薄く */
+.thread > .pw:first-child > .post { box-shadow: inset 4px 0 0 var(--pink); }
+.thread > .pw:first-child .p-kind::before { content: "場の札："; font-weight: 800; }
+.thread > .pw:not(:first-child) > .post { opacity: 0.6; }
+.lc-row { flex: none; padding: 0 4px; white-space: normal; overflow-wrap: anywhere; line-break: anywhere; animation: lcIn .22s ease both; }
+.lc-row b { margin-right: 5px; font-weight: 800; color: color-mix(in srgb, var(--violet) 62%, var(--text)); }
+.lc-row.tip { margin: 1px 0; padding: 0; border-radius: 6px; text-shadow: none; white-space: normal; color: #fff; background: var(--tc); box-shadow: 0 1px 5px color-mix(in srgb, var(--tc) 45%, transparent); }
+.lc-row.tip.t1 { --tc: var(--tip-1); } .lc-row.tip.t2 { --tc: var(--tip-2); } .lc-row.tip.t3 { --tc: var(--tip-3); } .lc-row.tip.t4 { --tc: var(--tip-4); } .lc-row.tip.t5 { --tc: var(--tip-5); }
+.lc-th { display: flex; align-items: baseline; gap: 5px; padding: 2px 6px; white-space: nowrap; overflow: hidden; }
+.lc-th b { margin: 0; color: #fff; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.lc-th i { font-style: normal; font-weight: 800; font-size: 11px; }
+.lc-th small { margin-left: auto; font-size: 9px; opacity: 0.85; }
+.lc-tm { display: block; padding: 1px 6px 3px; background: rgba(0,0,0,0.16); border-radius: 0 0 6px 6px; }
+@keyframes lcIn { from { opacity: 0; transform: translateY(8px); } }
+@media (max-width: 640px) { #liveChat { font-size: 9.5px; } .lc-th i { font-size: 10.5px; } .feed .post { --avs: 34px; gap: 7px; padding: 8px 8px; } .feed .p-handle, .feed .p-clock { display: none; } .feed .p-time { font-size: 10.5px; } .feed .p-head b { flex-shrink: 0; max-width: 62%; overflow: hidden; text-overflow: ellipsis; } }
+/* モード選び（タイトル）・目標（月末）・1年の終わり／円満卒業 */
+.mode-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 4px; }
+.mode-pick label { position: relative; display: block; }
+.mode-pick input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.mode-pick span { display: grid; gap: 2px; height: 100%; padding: 9px 11px; border-radius: 14px; border: 2px solid var(--line-strong); background: var(--btn-bg); cursor: pointer; }
+.mode-pick b { font-weight: 800; font-size: var(--fs-md); color: var(--text); }
+.mode-pick small { font-size: var(--fs-xs); line-height: 1.45; color: var(--text-dim); }
+.mode-pick input:checked + span { border-color: var(--pink); background: color-mix(in srgb, var(--pink) 10%, var(--win-bg)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pink) 22%, transparent); }
+.mode-pick input:focus-visible + span { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.gen-of { font-size: 0.62em; margin: 0 1px 0 2px; color: var(--text-faint); }
+.chron-goal { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 10px; padding: 9px 12px; border-radius: 12px; background: var(--soft); border: 1px solid var(--soft-line); font-size: var(--fs-sm); color: var(--text-dim); }
+.chron-goal b { color: var(--text); font-weight: 800; }
+.chron-goal.done { border-color: var(--gold, #d99a00); background: color-mix(in srgb, #ffc93c 16%, var(--win-bg)); color: var(--text); }
+.goal-pips { display: inline-flex; gap: 4px; }
+.goal-pips i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line-strong); }
+.goal-pips i.on { border-color: #d99a00; background: #ffc93c; }
+.gameover .go-ava.clear .go-tachie { filter: none; }
+.gameover .go-ava.clear::after { content: "祝"; border-color: #d99a00; color: #d99a00; }
+/* 自分の番：画面の真ん中に大きく出て、操作パネルと手札が光る。番でないときは手札を少し沈める */
+#turnFlash { position: fixed; inset: 0; z-index: 58; display: grid; place-items: center; pointer-events: none; opacity: 0; }
+#turnFlash span { padding: 12px 34px 14px; border-radius: 999px; font-family: var(--font-display); font-size: clamp(30px, 9vw, 54px); letter-spacing: 0.06em; color: #fff; background: linear-gradient(90deg, #ff4fa3, #8b5cff); box-shadow: 0 0 0 5px rgba(255,255,255,0.85), 0 14px 40px rgba(255,79,163,0.5); transform: scale(0.6); }
+#turnFlash.on { animation: turnFade 1.05s ease both; }
+#turnFlash.on span { animation: turnPop 1.05s cubic-bezier(.2,1.6,.4,1) both; }
+@keyframes turnFade { 0% { opacity: 0; } 12%, 70% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes turnPop { 0% { transform: scale(0.6); } 18% { transform: scale(1.06); } 28%, 72% { transform: scale(1); } 100% { transform: scale(1.12); } }
+#me.myturn { animation: myTurnPulse 1.5s ease-in-out infinite; }
+#me.myturn::before { content: "▼ あなたの番"; position: absolute; left: 14px; top: -21px; z-index: 2; padding: 2px 12px 3px; border-radius: 999px; font-size: var(--fs-sm); font-weight: 800; letter-spacing: 0.06em; color: #fff; background: linear-gradient(90deg, #ff4fa3, #8b5cff); box-shadow: 0 2px 8px rgba(255,79,163,0.45); }
+#me.myturn #abTitle { color: var(--pink); }
+/* 手ざわりの演出（26-juice.js）：粒・輪。いちばん手前、さわれない */
+#juice { position: fixed; inset: 0; z-index: 200; pointer-events: none; overflow: hidden; contain: strict; }
+.jz { position: absolute; left: 0; top: 0; display: block; font-style: normal; will-change: transform, opacity; }
+.jz-dot { width: 7px; height: 7px; border-radius: 50%; }
+.jz-bar { width: 9px; height: 4px; border-radius: 2px; }
+.jz-heart, .jz-star { font-size: 15px; line-height: 1; font-family: var(--font-ui); }
+.jz-ring { border: 3px solid; border-radius: 50%; }
+/* 配信のあと：届いた投げ銭のカード（操作パネルのすぐ上に出る。色は金額の段） */
+#tipCard { --tc: var(--tip-1); position: absolute; left: 50%; bottom: 120px; z-index: 60; width: 360px; pointer-events: auto; transform: translateX(-50%); border-radius: 12px; overflow: hidden; color: #fff; background: color-mix(in srgb, var(--tc) 82%, #000); box-shadow: 0 10px 28px color-mix(in srgb, var(--tc) 45%, transparent), 0 2px 8px var(--shadow-strong); animation: tipIn 0.28s cubic-bezier(.2,1.2,.3,1) both; }
+#tipCard[hidden] { display: none; }
+#tipCard.t2 { --tc: var(--tip-2); } #tipCard.t3 { --tc: var(--tip-3); } #tipCard.t4 { --tc: var(--tip-4); } #tipCard.t5 { --tc: var(--tip-5); }
+@keyframes tipIn { from { opacity: 0; transform: translateX(-50%) translateY(14px) scale(0.96); } }
+.tc-head { display: flex; align-items: center; gap: 9px; padding: 9px 12px; background: var(--tc); }
+.tc-ava { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 16px; background: rgba(255,255,255,0.28); }
+.tc-name { flex: 1; min-width: 0; font-weight: 700; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.95; }
+.tc-amt { flex: none; font-weight: 800; font-size: 19px; letter-spacing: 0.01em; }
+.tc-msg { padding: 9px 12px 4px; font-size: 14px; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+.tc-btn { display: block; width: calc(100% - 24px); margin: 8px 12px 11px; height: 40px; border: 0; border-radius: 20px; font: inherit; font-weight: 800; font-size: 14.5px; color: var(--tc); background: #fff; cursor: pointer; }
+.tc-btn:active { transform: scale(0.97); }
+.tc-done { margin: 8px 12px 11px; height: 40px; display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 800; font-size: 15px; animation: tipIn2 0.25s ease both; }
+.tc-done span { font-size: 13px; padding: 2px 9px; border-radius: 10px; background: rgba(255,255,255,0.25); }
+@keyframes tipIn2 { from { opacity: 0; transform: scale(0.9); } }
+@keyframes myTurnPulse { 0%, 100% { box-shadow: 0 0 0 2px rgba(255,79,163,0.35), 0 0 18px rgba(255,79,163,0.3), 0 10px 30px var(--shadow-strong); } 50% { box-shadow: 0 0 0 5px rgba(255,79,163,0.55), 0 0 38px rgba(255,79,163,0.6), 0 10px 30px var(--shadow-strong); } }
+#hand { transition: filter .25s ease, transform .25s ease; }
+body.waiting #hand { filter: saturate(0.5) brightness(0.9); transform: translateY(10px); }
+/* マネージャーの助言：出すとよい札（返すとよい札）が持ち上がって光る。吹き出しは左端の1枚に。見送りがよいときはパスのボタンに */
+#hand .card.rec { translate: 0 -20px; }   /* 重なりの順（z-index）は並び順のまま。変えると真ん中の札が手前に出てしまう */
+#hand .card.rec .cf.front { box-shadow: 0 0 0 4px #12a594, 0 0 26px rgba(18,165,148,0.95), 0 12px 22px rgba(0,0,0,0.45); animation: recGlow 1s ease-in-out infinite; }
+#hand .card.rec::before { content: "▼"; position: absolute; left: 50%; top: -15px; transform: translateX(-50%); font-size: 13px; line-height: 1; color: #12a594; text-shadow: 0 0 6px rgba(255,255,255,0.9); animation: recBob 0.9s ease-in-out infinite; pointer-events: none; }
+#hand .card.rec.sel .cf.front { animation: none; }
+#hand.guiding .card:not(.rec) { filter: brightness(0.78) saturate(0.6); }
+#abSub.mgr { color: #0c8a7b; font-weight: 800; }
+.btn.rec { position: relative; border-color: #12a594; box-shadow: 0 0 0 4px rgba(18,165,148,0.35); animation: recGlowBtn 1s ease-in-out infinite; }
+.composer .cp-mgr { color: #0c8a7b; font-weight: 800; }
+@keyframes recBob { 0%, 100% { margin-top: 0; } 50% { margin-top: -4px; } }
+@keyframes recGlow { 0%, 100% { box-shadow: 0 0 0 4px #12a594, 0 0 14px rgba(18,165,148,0.6), 0 12px 22px rgba(0,0,0,0.45); } 50% { box-shadow: 0 0 0 5px #2fd3bf, 0 0 34px rgba(18,165,148,1), 0 12px 22px rgba(0,0,0,0.45); } }
+@keyframes recGlowBtn { 0%, 100% { box-shadow: 0 0 0 3px rgba(18,165,148,0.3); } 50% { box-shadow: 0 0 0 6px rgba(18,165,148,0.55); } }
+/* 出せる札がないとき：真ん中に「出せる札がありません」と出てからパスになる */
+#turnFlash span { display: grid; justify-items: center; }
+#turnFlash small { font-family: var(--font-ui); font-weight: 800; font-size: clamp(13px, 3.6vw, 17px); letter-spacing: 0.04em; margin-top: 2px; }
+#turnFlash.pass span { font-size: clamp(22px, 6.6vw, 38px); background: linear-gradient(90deg, #56607a, #2f3650); box-shadow: 0 0 0 5px rgba(255,255,255,0.85), 0 14px 40px rgba(30,40,80,0.5); }
+#turnFlash.pass.on, #turnFlash.pass.on span { animation-duration: 1.7s; }
+#me.nopass-me { border-color: #56607a; animation: none; box-shadow: 0 0 0 3px rgba(86,96,122,0.35), 0 10px 30px var(--shadow-strong); }
+#me.nopass-me::before { content: "出せる札なし → パス"; background: linear-gradient(90deg, #56607a, #2f3650); box-shadow: none; }
+/* 大富豪のルールをざっくり（はじめての対局の前） */
+#rulesScreen { z-index: 82; }
+.sheet.rules { width: min(520px, 100%); padding: 24px 22px 16px; }
+.sheet.rules h2 { margin: 6px 0 12px; font-size: clamp(21px, 5.4vw, 27px); line-height: 1.3; }
+.rs-body { min-height: 218px; font-size: var(--fs-md); line-height: 1.75; }
+.rs-body p { margin: 0 0 10px; color: var(--text); }
+.rs-body .rs-note { color: var(--text-dim); font-size: var(--fs-sm); padding: 8px 10px; border-radius: 10px; background: var(--soft); border: 1px solid var(--soft-line); }
+.mc-row { display: inline-flex; gap: 4px; vertical-align: middle; }
+.mc { display: inline-grid; place-items: center; align-content: center; width: 34px; height: 46px; border-radius: 7px; background: var(--win-bg); border: 2px solid var(--mc); color: var(--mc); line-height: 1; box-shadow: 0 2px 0 color-mix(in srgb, var(--mc) 35%, transparent); }
+.mc i { font-style: normal; font-size: 12px; }
+.mc b { font-family: var(--font-display); font-weight: 400; font-size: 16px; }
+.rs-fig { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 2px 0 6px; }
+.rs-dots { color: var(--text-faint); font-weight: 800; letter-spacing: 0.2em; }
+.rs-scale { display: flex; align-items: center; gap: 8px; margin: 0 0 12px !important; font-size: var(--fs-xs); font-weight: 800; color: var(--text-dim) !important; }
+.rs-scale i { flex: 1; height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--track), var(--violet)); }
+.rs-shapes, .rs-list { margin: 0 0 12px; padding: 0; list-style: none; display: grid; gap: 8px; }
+.rs-shapes li { display: grid; grid-template-columns: 124px minmax(0, 1fr); align-items: center; gap: 10px; }
+.rs-list li { padding-left: 14px; position: relative; }
+.rs-list li::before { content: ""; position: absolute; left: 0; top: 0.75em; width: 6px; height: 6px; border-radius: 50%; background: var(--violet); }
+.rs-rules { margin: 0 0 10px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 12px; font-size: var(--fs-sm); line-height: 1.55; }
+.rs-rules dt { font-weight: 800; color: var(--violet); white-space: nowrap; }
+.rs-rules dd { margin: 0; color: var(--text); }
+.rules-dots { display: flex; justify-content: center; gap: 6px; margin: 10px 0 12px; }
+.rules-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--track); }
+.rules-dots i.on { background: var(--violet); width: 18px; border-radius: 4px; }
+.rules-actions { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
+.rules-actions .btn:disabled { opacity: 0.4; cursor: default; }
+.rules-skip { display: block; margin: 10px auto 0; padding: 6px 10px; border: 0; background: none; color: var(--text-faint); font-size: var(--fs-sm); font-weight: 700; text-decoration: underline; cursor: pointer; }
+/* ニュース記事（箱の流れが変わった月の始め）：ブラウザの窓がパッと開く */
+#news { position: fixed; inset: 0; z-index: 62; display: grid; place-items: center; padding: 16px; background: color-mix(in srgb, var(--app-bg) 55%, transparent); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); cursor: pointer; animation: newsDim .2s ease both; }
+#news[hidden] { display: none; }
+#news.out { opacity: 0; transition: opacity .2s; }
+.news-win { width: min(680px, 100%); max-height: 100%; display: flex; flex-direction: column; border-radius: 14px; overflow: hidden; background: var(--win-bg); border: 1px solid var(--win-line); box-shadow: 0 24px 60px var(--shadow), 0 0 0 3px color-mix(in srgb, var(--th) 35%, transparent); animation: newsPop .34s cubic-bezier(.2,1.5,.4,1) both; }
+.news-win .lights i:nth-child(1) { background: #ff5f57; } .news-win .lights i:nth-child(2) { background: #febc2e; } .news-win .lights i:nth-child(3) { background: #28c840; }
+.news-fav { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 4px; background: var(--warn); color: #fff; font-size: 10px; font-weight: 800; flex: none; }
+.news-body { min-height: 0; overflow: auto; padding: 14px 18px 14px; display: grid; gap: 10px; }
+.news-meta { display: flex; align-items: center; gap: 8px; font-size: var(--fs-xs); color: var(--text-faint); font-weight: 700; }
+.news-site { font-family: var(--font-display); font-size: 15px; color: var(--warn); letter-spacing: 0.04em; }
+.news-cat { padding: 1px 8px; border-radius: 4px; background: var(--warn); color: #fff; font-weight: 800; }
+.news-date { margin-left: auto; }
+.news-h { font-family: var(--font-ui); font-weight: 800; font-size: clamp(19px, 4.6vw, 26px); line-height: 1.32; color: var(--text); text-wrap: balance; word-break: auto-phrase; border-left: 5px solid var(--th); padding-left: 10px; }
+.news-main { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 14px; align-items: start; }
+.news-fig { margin: 0; border-radius: 10px; overflow: hidden; background: linear-gradient(180deg, color-mix(in srgb, var(--th) 18%, white), color-mix(in srgb, var(--th) 55%, white)); border: 1px solid var(--soft-line); }
+.news-fig img { display: block; width: 100%; height: 170px; object-fit: cover; object-position: 50% 0; }
+.news-fig figcaption { padding: 3px 6px; font-size: 10.5px; color: var(--text-dim); background: var(--win-bg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.news-lead { font-size: var(--fs-md); line-height: 1.7; color: var(--text); }
+.news-pts { margin: 8px 0 0; padding: 8px 10px 8px 26px; border-radius: 8px; background: var(--soft); border: 1px solid var(--soft-line); font-size: var(--fs-sm); line-height: 1.6; color: var(--text-dim); }
+.news-foot { display: flex; align-items: center; gap: 10px; padding-top: 8px; border-top: 1px dashed var(--line-strong); }
+.news-phase { display: inline-flex; align-items: baseline; gap: 7px; min-width: 0; }
+.news-phase small { font-size: var(--fs-xs); color: var(--text-faint); font-weight: 800; }
+.news-phase b { font-weight: 800; color: var(--violet); font-size: var(--fs-md); }
+.news-phase i { font-style: normal; font-family: var(--font-pixel); font-size: var(--fs-xs); color: var(--text-faint); }
+.news-close { margin-left: auto; display: grid; gap: 3px; justify-items: end; font-size: var(--fs-xs); color: var(--text-faint); font-weight: 700; white-space: nowrap; }
+.news-prog { display: block; width: 84px; height: 3px; border-radius: 2px; background: var(--track); overflow: hidden; }
+.news-prog i { display: block; height: 100%; background: var(--violet); transform-origin: 0 50%; animation: newsProg linear both; }
+@keyframes newsPop { from { opacity: 0; transform: scale(0.82) translateY(18px); } to { opacity: 1; transform: none; } }
+@keyframes newsDim { from { opacity: 0; } }
+@keyframes newsProg { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@media (max-width: 520px) { .news-main { grid-template-columns: 96px minmax(0, 1fr); gap: 10px; } .news-fig img { height: 124px; } .news-body { padding: 12px 13px; } .news-lead { line-height: 1.6; } }
 #proclaim { position: fixed; inset: 0; pointer-events: none; z-index: 60; display: grid; place-items: center; }
 .decree { --c1: #ff4fa3; --c2: #8b5cff; grid-area: 1 / 1; display: grid; justify-items: center; gap: 8px; animation: decree 1.3s cubic-bezier(.2,.8,.3,1) forwards; }
 .ribbon { position: relative; display: grid; justify-items: center; gap: 2px; padding: 10px 40px 14px; border-radius: 22px; color: var(--ribbon-ink); background: var(--ribbon-bg); border: 2px solid transparent; background-clip: padding-box; box-shadow: 0 0 0 2px var(--c1), 0 0 28px color-mix(in srgb, var(--c1) 60%, transparent), 0 14px 40px var(--shadow-strong); }
@@ -1031,12 +1230,15 @@ kbd { font-family: var(--font-ui); font-size: var(--fs-xs); padding: 1px 6px; bo
     <section id="stage" aria-label="タイムラインと箱のメンバー">
       <div id="desk">
         <section class="win feed focus" id="feed" aria-label="タイムライン">
-          <div class="win-bar"><span class="lights"><i></i><i></i><i></i></span><span class="tab"><b>タイムライン</b><span class="live">LIVE</span></span></div>
-          <div class="feed-head"><span class="fh-title">ホーム <small>TIMELINE</small><span class="fh-topic" id="fhTopic" hidden></span><span class="live fh-live">LIVE</span></span><span class="fh-status" id="fhStatus"></span></div>
+          <div class="win-bar"><span class="lights"><i></i><i></i><i></i></span><span class="tab"><b>場（タイムライン）</b><span class="live">LIVE</span></span></div>
+          <div class="feed-head"><span class="fh-title"><span class="fh-topic" id="fhTopic" hidden></span><span class="live fh-live">LIVE</span></span><span class="fh-status" id="fhStatus"></span></div>
+          <div class="feed-main">
           <div class="feed-body" id="feedBody">
             <div class="composer" id="composer"><span class="cp-idle">…</span></div>
             <div class="thread" id="thread" role="list" aria-label="いまの話題（新しい投稿が上）"></div>
             <div class="ended" id="ended"></div>
+          </div>
+          <aside class="chat-col" aria-hidden="true"><div class="chat-h"><i></i>コメント</div><div id="liveChat"></div></aside>
           </div>
         </section>
         <div id="wins"></div>
@@ -1049,6 +1251,7 @@ kbd { font-family: var(--font-ui); font-size: var(--fs-xs); padding: 1px 6px; bo
             <button class="btn btn-ghost" id="btnHint" type="button">ヒント</button>
             <button class="btn" id="btnPass" type="button">パス</button>
             <button class="btn btn-primary" id="btnPlay" type="button" disabled>投稿</button>
+            <button class="btn btn-primary" id="btnThanks" type="button" hidden>お礼を言う</button>
             <button class="btn" id="btnSkip" type="button" hidden>この月を見届ける</button>
           </div>
         </section>
@@ -1081,6 +1284,8 @@ kbd { font-family: var(--font-ui); font-size: var(--fs-xs); padding: 1px 6px; bo
 </div>
 
 <div id="proclaim" aria-hidden="true"></div>
+<div id="turnFlash" aria-hidden="true"><span></span></div>
+<div id="news" hidden></div>
 <div id="live" class="sr-only" aria-live="polite"></div>
 
 <section class="overlay" id="titleScreen" hidden>
@@ -1088,12 +1293,12 @@ kbd { font-family: var(--font-ui); font-size: var(--fs-xs); padding: 1px 6px; bo
     <div class="latin">VTUBER TOPIC BATTLE</div>
     <h1>SNS大富豪</h1>
     <div class="tagline">Vtuber事務所「ネオンボックス」の、箱の中の話題争奪戦</div>
-    <p class="lead">あなたは事務所からデビューしたばかりの新人Vtuber。札は投稿のネタ。強い投稿で同じ箱のメンバーから注目を奪い、ネタを出し切ったら勝ち。投稿するたびに登録者が増え、全員の順位が決まるたびに1ヶ月が経って、順位で勢いが増減。勢いが尽きたら卒業。卒業せずに何ヶ月、配信を続けられるか。</p>
+    <p class="lead">あなたは事務所からデビューしたばかりの新人Vtuber。<br>強い投稿で同じ箱のメンバーから注目を奪え！<br>順位で勢いが増減し、勢いが尽きたら卒業。<br>卒業せずに何ヶ月、配信を続けられるか</p>
     <div class="suit-strip"><span class="s1">♥︎ 共感</span><span class="s0">♠︎ トーク</span><span class="s2">♦︎ 告知</span><span class="s3">♣︎ 企画</span></div>
     <div class="rule"></div>
     <form id="setupForm">
       <div class="founding">
-        <button class="ava-pick" id="avaPick" type="button" aria-label="見た目を描き直す"><span id="avaPreview"></span>見た目を変える</button>
+        <button class="ava-pick" id="avaPick" type="button" aria-label="見た目（立ち絵）を次のものに変える"><span id="avaPreview"></span>見た目を変える</button>
         <div>
           <label class="field-label" for="houseName">あなたのVtuber名</label>
           <div class="name-row">
@@ -1103,17 +1308,13 @@ kbd { font-family: var(--font-ui); font-size: var(--fs-xs); padding: 1px 6px; bo
           <div class="handle-line">ハンドル：<b id="handleLine"></b></div>
         </div>
       </div>
+      <div class="mode-pick" role="radiogroup" aria-label="モード">
+        <label><input type="radio" name="mode" id="md-year" value="year"><span><b>1年チャレンジ</b><small>12ヶ月でおしまい。1年後の登録者数がスコア</small></span></label>
+        <label><input type="radio" name="mode" id="md-endless" value="endless"><span><b>エンドレス</b><small>卒業するまで続く。覇権5回で円満卒業も選べる</small></span></label>
+      </div>
       <details class="settings">
         <summary>対局の設定</summary>
         <div class="set-grid">
-          <div>
-            <span class="field-label">相手の強さ</span>
-            <div class="seg">
-              <label><input type="radio" name="level" id="lv-easy" value="easy"><span>よわい</span></label>
-              <label><input type="radio" name="level" id="lv-normal" value="normal"><span>ふつう</span></label>
-              <label><input type="radio" name="level" id="lv-hard" value="hard"><span>つよい</span></label>
-            </div>
-          </div>
           <div>
             <span class="field-label">ジョーカー</span>
             <div class="seg">
@@ -1125,6 +1326,13 @@ kbd { font-family: var(--font-ui); font-size: var(--fs-xs); padding: 1px 6px; bo
           <div>
             <span class="field-label">ローカルルール</span>
             <div class="toggles" id="ruleToggles"></div>
+          </div>
+          <div>
+            <span class="field-label">担当マネージャーの助言</span>
+            <div class="seg">
+              <label><input type="radio" name="guide" id="gd-on" value="on"><span>出す</span></label>
+              <label><input type="radio" name="guide" id="gd-off" value="off"><span>出さない</span></label>
+            </div>
           </div>
           <div>
             <span class="field-label">進行の速さ</span>
@@ -1139,6 +1347,7 @@ kbd { font-family: var(--font-ui); font-size: var(--fs-xs); padding: 1px 6px; bo
       <div class="actions">
         <button class="btn btn-primary" id="btnFound" type="submit">ネオンボックスからデビューする</button>
         <button class="btn" id="btnResume" type="button" hidden></button>
+        <button class="btn" id="btnRulesTitle" type="button">大富豪のルール</button>
         <button class="btn" id="btnHelpTitle" type="button">遊び方</button>
       </div>
       <p class="record-line" id="recordLine"></p>
@@ -1157,13 +1366,14 @@ kbd { font-family: var(--font-ui); font-size: var(--fs-xs); padding: 1px 6px; bo
     <ul class="events" id="chronEvents"></ul>
     <div class="chron-hi" id="chronHi" hidden></div>
     <div class="warnline" id="chronWarn" hidden></div>
-    <div class="actions"><button class="btn btn-primary" id="btnNextGen" type="button">次の月へ</button></div>
+    <div class="chron-goal" id="chronGoal" hidden></div>
+    <div class="actions"><button class="btn btn-primary" id="btnNextGen" type="button">次の月へ</button><button class="btn" id="btnRetire" type="button" hidden>円満卒業する</button></div>
   </div>
 </section>
 
 <section class="overlay" id="gameover" hidden>
   <div class="sheet gameover" role="dialog" aria-labelledby="goTitle">
-    <div class="latin" style="text-align:center">GRADUATION</div>
+    <div class="latin" id="goLatin" style="text-align:center">GRADUATION</div>
     <div class="go-ava" id="goAva"></div>
     <h2 id="goTitle">卒業</h2>
     <div class="go-score" id="goScore"></div>
@@ -1185,13 +1395,21 @@ kbd { font-family: var(--font-ui); font-size: var(--fs-xs); padding: 1px 6px; bo
   </div>
 </section>
 
+<section class="overlay" id="rulesScreen" hidden>
+  <div class="sheet rules" role="dialog" aria-labelledby="rulesTitle">
+    <div id="rulesStep"></div>
+    <div class="rules-dots" id="rulesDots" aria-hidden="true"></div>
+    <div class="actions rules-actions"><button class="btn" id="rulesBack" type="button">戻る</button><button class="btn btn-primary" id="rulesNext" type="button">次へ</button></div>
+    <button class="rules-skip" id="rulesSkip" type="button">説明をとばして始める</button>
+  </div>
+</section>
 <section class="overlay" id="helpScreen" hidden>
   <div class="sheet doc" role="dialog" aria-labelledby="helpTitle">
     <div class="latin">HOW TO PLAY</div>
     <h2 id="helpTitle">遊び方</h2>
     <h3>話題と注目の奪い合い</h3>
     <ul>
-      <li>目的は<strong>卒業せずに配信を続けること</strong>。成績は、配信を続けられた<strong>月数</strong>です。</li>
+      <li>目的は<strong>卒業せずに配信を続けること</strong>。モードは2つです。<strong>1年チャレンジ</strong>：12ヶ月でおしまい。1年後の<strong>登録者数</strong>がスコア（途中で卒業したら、そのときの登録者）。<strong>エンドレス</strong>：卒業するまで続き、続いた<strong>月数</strong>がスコア。覇権を5回取ると、月末に「円満卒業」を選んで終われます（続けてもかまいません）。</li>
       <li>あなたはVtuber事務所「ネオンボックス」からデビューした新人Vtuber。まわりは同じ箱のメンバー（同期・先輩・後輩）です。手札は<strong>投稿のネタ</strong>で、札を出すことが<strong>投稿・配信を公開する</strong>こと。</li>
       <li>より強い札で上回る＝話題性の高い投稿で注目を奪う。ほかの全員がパスすると<strong>話題終了</strong>（場が流れる）で、最後に出した人が次の話題を始めます。場が流れるまでの投稿が、タイムラインの1つの話題（スレッド）です。</li>
       <li>ネタ（手札）を最初に出し切った人が勝ち。勝ち負けはふつうの大富豪と同じです。</li>
@@ -1203,9 +1421,9 @@ kbd { font-family: var(--font-ui); font-size: var(--fs-xs); padding: 1px 6px; bo
     <p>数字が大きいほど話題の規模も大きくなります（いいねや視聴者の数も増えていきます）。強さは 3 &lt; 4 &lt; … &lt; K &lt; A &lt; 2 &lt; ジョーカー。</p>
     <h3>投稿の規模は少しずつ育つ</h3>
     <ul>
-      <li>投稿の中身は、そのメンバーの<strong>段階</strong>で変わります。①初配信期（1〜2ヶ月目）→ ②駆け出し（3〜6ヶ月目・登録者1,000人〜）→ ③中堅（7〜12ヶ月目・1万人〜）→ ④人気（2年目・10万人〜）→ ⑤看板（3年目〜・50万人〜）。</li>
+      <li>投稿の中身は、そのメンバーの<strong>段階</strong>で変わります。①初配信期（1〜2ヶ月目）→ ②駆け出し（3〜6ヶ月目・登録者10万人〜）→ ③中堅（7〜12ヶ月目・100万人〜）→ ④人気（2年目・400万人〜）→ ⑤看板（3年目〜・800万人〜）。</li>
       <li>段階は、活動月数と登録者数の<strong>低いほう</strong>で決まります。3期生以降のメンバーは、箱が大きくなっているぶん活動月数の段階が1つ上から始まります（登録者が足りていれば）。</li>
-      <li>札の強さは「その段階の中での大きさ」です。同じ2でも、新人なら「登録者1,000人記念配信」、看板なら「アリーナライブ決定」。いいねの数も段階に合わせて育ちます。世界規模の話題は看板になってから。</li>
+      <li>札の強さは「その段階の中での大きさ」です。同じ2でも、新人なら「登録者10万人記念配信」、看板なら「アリーナライブ決定」。いいねの数も段階に合わせて育ちます。世界規模の話題は看板になってから。</li>
       <li>箱の時期によって、7（バトン）や♥6の投稿がその時期らしい話題になります（1期生デビューなら同期、後輩デビューラッシュなら先輩・後輩の話）。</li>
     </ul>
     <h3>月日と勢い</h3>
@@ -1215,6 +1433,7 @@ kbd { font-family: var(--font-ui); font-size: var(--fs-xs); padding: 1px 6px; bo
       <li>毎月、マンネリで勢いが1落ちます。上位に入らなければ少しずつ失速します。</li>
       <li>窓の「<strong>● LIVE</strong>」の数字は<strong>同接</strong>（いま配信を見ている人）。勢いと登録者で水準が決まり、細かく増えたり減ったりします。投稿すると跳ね上がり、パスが続くと減っていき、ネタを出し切ると「終了」。登録者が多くても、勢いがなければ同接は伸びません。</li>
       <li>勢いそのものは、同接の横の小さな数字と細いゲージで見えます（最大25。25で金色、5以下は赤）。</li>
+      <li>タイムラインの右側には、箱の配信の<strong>コメント</strong>が小さく流れます。投稿やパス、上がりに反応し、色つきの帯は<strong>投げ銭</strong>です（にぎやかしで、勢いや登録者には影響しません）。</li>
       <li>オワコンが続くと減り方が大きくなります（−3、−5、−7…）。カード交換で強い札を取られるので、抜け出すのは簡単ではありません。</li>
       <li>ほかのメンバーも勢いが尽きれば卒業してタイムラインから去り（窓が閉じる）、箱の時期によっては新しい期生がデビューします。同じ月にデビューした人は同期です。参加する人数は3〜7人で変わります。</li>
     </ul>
@@ -1236,15 +1455,17 @@ kbd { font-family: var(--font-ui); font-size: var(--fs-xs); padding: 1px 6px; bo
     </ul>
     <h3>人気者になると</h3>
     <ul>
-      <li>前の月に<strong>人気者・覇権</strong>だと、その月は画面の端（スマホは上）に<strong>DM・コラボのお誘い・案件の相談・ファンアート・投げ銭</strong>などの通知がときどき届きます。コラボは同期・先輩・後輩から（ときどき他事務所から）、案件や出演の話はマネージャー経由で届きます。覇権になると出演依頼や取材も来ます。中身はあなたの段階に合わせて大きくなります。</li>
+      <li>前の月に<strong>人気者・覇権</strong>だと、その月は画面の端（スマホは上）に<strong>DM・コラボのお誘い・案件の相談・ファンアート・投げ銭</strong>などの通知がときどき届きます。コラボは同期・先輩・後輩から（ときどき他事務所から）、案件や出演の話は営業の日比野から届きます。覇権になると出演依頼や取材も来ます。中身はあなたの段階に合わせて大きくなります。</li>
       <li>大きな投稿をすると反応のDMが届きやすくなります。1位で上がった月や、登録者が節目を越えたときは、ファンからお祝いも届きます。</li>
       <li>届いた通知は上の<strong>ベル</strong>で見返せます。順位が落ちると、通知はぱったり来なくなります。</li>
     </ul>
     <h3>事務所からの連絡</h3>
     <ul>
-      <li>調子が落ちると、人気と関係なく事務所から連絡が来ます。<strong>オワコンが2ヶ月続く</strong>と、運営から不穏な連絡が届きます（既読をつけないと念押しも）。<strong>勢いが2ヶ月続けて下がる</strong>と、マネージャーから「改善して」と催促が届きます。</li>
+      <li>調子が落ちると、人気と関係なく事務所から連絡が来ます。<strong>オワコンが2ヶ月続く</strong>と、運営から不穏な連絡が届きます（既読をつけないと念押しも）。<strong>勢いが2ヶ月続けて下がる</strong>と、チーフマネージャーの郷田から「改善して」と催促が届きます。</li>
       <li>今月の順位しだいで勢いが尽きる月は<strong>卒業の危機</strong>です。月の始めに「今月、過疎以下なら卒業」のように告げられ、あなたの欄が赤く光って<strong>卒業危機</strong>の印が付きます。</li>
-      <li>卒業の危機の月は、マネージャーが出した投稿・続くパス・止まった手・ほかのメンバーの上がりに、いちいち口を出してきます（残りの枠も教えてくれます）。上がって卒業を避けられれば印は「セーフ」に、枠が埋まると「卒業濃厚」になります。</li>
+      <li>事務所の人は4人です。<strong>担当マネージャーの佐伯</strong>は味方で、デビューした月と卒業が迫った月に助言をくれます（おすすめが緑に光ります）。デビューした月は付きっきりです。<strong>チーフマネージャーの郷田</strong>は数字を見る上司、<strong>営業の日比野</strong>は案件を持ってくる人、<strong>運営事務局</strong>は会社の公式な通達です。</li>
+      <li>先に上がったあと（または覇権から落ちたあと）は<strong>配信のあとの時間</strong>です。事務所の人からDMが届き、視聴者からの投げ銭に「お礼を言う」を押すと登録者が少し増えます（順位や勢いには影響しません）。</li>
+      <li>卒業の危機の月は、チーフマネージャーが出した投稿・続くパス・止まった手・ほかのメンバーの上がりに、いちいち口を出してきます（残りの枠も教えてくれます）。上がって卒業を避けられれば印は「セーフ」に、枠が埋まると「卒業濃厚」になります。</li>
       <li>逆に<strong>覇権が2ヶ月以上続く</strong>と、今度は「今が頑張りどきです。絶対に落とさないでください」と、褒めながら圧をかけてきます。都落ちがあるので、覇権が1位を逃すと一気にオワコンです。</li>
     </ul>
     <h3>箱の時期</h3>
@@ -1252,22 +1473,23 @@ kbd { font-family: var(--font-ui); font-size: var(--fs-xs); padding: 1px 6px; bo
     <h3>大富豪の基本</h3>
     <ul>
       <li>場が空なら好きな出し方で出せます。場にカードがあるときは、同じ形・同じ枚数で、より強いものだけ出せます。</li>
-      <li>形は「1枚」「同じ数字を2〜4枚」「同じマークで続いた数字を3枚以上（階段＝連続投稿）」。ジョーカーはどの札の代わりにもなります。</li>
+      <li>形は「1枚」「同じ数字を2〜4枚」「同じマークで続いた数字を3〜4枚（階段）」。ジョーカーはどの札の代わりにもなります。</li>
       <li>出せない・出したくないときはパス。</li>
-      <li>2ヶ月目からは、前の月のオワコンが覇権へ最強の2枚、過疎が人気者へ最強の1枚を渡し、もらった側は好きな札を返します。新しい期生は中堅として扱います。</li>
+      <li>身分の呼び名は、覇権＝大富豪、人気者＝富豪、中堅＝平民、過疎＝貧民、オワコン＝大貧民です。</li>
+      <li>2ヶ月目からは<strong>カード交換</strong>。前の月のオワコンが覇権へ最強の2枚、過疎が人気者へ最強の1枚を渡し、もらった側は好きな札を返します。新しい期生は中堅として扱います。</li>
     </ul>
     <h3>ローカルルールと演出</h3>
     <dl>
-      <dt>8切り</dt><dd><strong>VIRAL</strong>。8だけの出し方（8の1枚・ペアなど）で場が流れ、出した人からまた始めます。7-8-9のような階段に8が入っていても切れません。</dd>
-      <dt>革命</dt><dd><strong>SYSTEM UPDATE</strong>（アルゴリズム更新）。同じ数字4枚以上で強さが逆転し、画面が黒地に白い文字の暗いモードになります（ふだんは白い画面）。ジョーカーは最強のまま。</dd>
+      <dt>8切り</dt><dd>8だけの出し方（8の1枚・ペアなど）で場が流れ、出した人からまた始めます。7-8-9のような階段に8が入っていても切れません。</dd>
+      <dt>革命</dt><dd>同じ数字4枚以上で強さが逆転し、画面が黒地に白い文字の暗いモードになります（ふだんは白い画面）。ジョーカーは最強のまま。</dd>
       <dt>階段革命</dt><dd>4枚以上の階段でも革命。</dd>
-      <dt>縛り</dt><dd><strong>ジャンル固定</strong>。直前と同じマークが続くと、場が流れるまでそのマークしか出せません。タイムラインがそのマークの形の鎖で囲まれます。</dd>
-      <dt>階段縛り</dt><dd><strong>連番シリーズ</strong>。直前の札と数字がちょうど1つ続くと（例：5→6、ペアなら5のペア→6のペア）、場が流れるまで続きの数字しか出せません（6→7→8…）。革命中・11バック中は下へ続きます（例：10→J と出て11バックになると、次は10）。縛りも重なって必要な札がもう出ていれば、出せるのはジョーカーだけです。</dd>
-      <dt>11バック</dt><dd><strong>REVERSE</strong>（タイムライン逆転）。Jを出すと、場が流れるまで強さが逆転。</dd>
-      <dt>スペ3返し</dt><dd><strong>FACT CHECK</strong>（「ソースあります？」）。1枚出しのジョーカーには♠3で勝てます。</dd>
-      <dt>ジョーカー</dt><dd><strong>GLITCH</strong>。全SNSの電波が混線したような最強の札。</dd>
-      <dt>覇権陥落</dt><dd>（都落ち）前の月の覇権が1位で上がれないと、その時点でオワコン。</dd>
-      <dt>反則上がり</dt><dd>ジョーカー・2（革命中は3）・8切り・スペ3返しで上がると、規約違反で最下位。</dd>
+      <dt>縛り</dt><dd>直前と同じマークが続くと、場が流れるまでそのマークしか出せません。タイムラインがそのマークの形の鎖で囲まれます。</dd>
+      <dt>階段縛り</dt><dd>直前の札と数字がちょうど1つ続くと（例：5→6、ペアなら5のペア→6のペア）、場が流れるまで続きの数字しか出せません（6→7→8…）。革命中・11バック中は下へ続きます（例：10→J と出て11バックになると、次は10）。縛りも重なって必要な札がもう出ていれば、出せるのはジョーカーだけです。</dd>
+      <dt>11バック</dt><dd>Jを出すと、場が流れるまで強さが逆転。</dd>
+      <dt>スペ3返し</dt><dd>1枚出しのジョーカーには♠3で勝てます。</dd>
+      <dt>ジョーカー</dt><dd>最強の札。どの札の代わりにもなります（画面が乱れる演出つき）。</dd>
+      <dt>都落ち</dt><dd>前の月の覇権（大富豪）が1位で上がれないと、その時点でオワコン。</dd>
+      <dt>反則上がり</dt><dd>ジョーカー・2（革命中は3）・8切り・スペ3返しで上がると、反則で最下位。</dd>
     </dl>
     <h3>画面の見方</h3>
     <ul>

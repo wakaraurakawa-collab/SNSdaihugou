@@ -41,7 +41,27 @@ const AVA_STYLES = ['short', 'bob', 'long', 'twin', 'pony', 'spiky', 'side', 'bu
 const AVA_ACCS = ['none', 'headphones', 'glasses', 'catears', 'clip', 'cap', 'ribbon', 'halo', 'beanie', 'horns', 'star'];
 const AVA_OUTFITS = ['hoodie', 'shirt', 'sailor', 'jacket', 'tee'];
 const pal = (arr, i) => arr[((i | 0) % arr.length + arr.length) % arr.length];
-const themeColor = a => pal(AVA_PAL.theme, a ? a.th : 0);
+// 立ち絵のあるメンバー（a.lk）は、アイコンも色も立ち絵から取る。ないアカウント（ファン・他の事務所）はドット絵
+const lookOf = a => (a && typeof a.lk === 'number' && typeof LOOKS !== 'undefined' && LOOKS[a.lk]) || null;
+const themeColor = a => { const L = lookOf(a); return L ? L.c : pal(AVA_PAL.theme, a ? a.th : 0); };
+const lookFullURL = a => { const L = lookOf(a); return L ? L.full : ''; };
+// 素材は data URL。描く前に読み込みを済ませておく（キャンバスへはすぐ描けるように）
+const LookImg = [];
+if (typeof Image !== 'undefined' && typeof LOOKS !== 'undefined') {
+  await Promise.all(LOOKS.map((L, i) => { const im = new Image(); im.src = L.bust; LookImg[i] = im; return im.decode().catch(() => {}); }));
+}
+const LOOK_FACE = 112, LOOK_BUST = 256;
+function lookCanvas(a, crop) {
+  const L = lookOf(a), im = LookImg[a.lk];
+  const c = document.createElement('canvas');
+  c.width = c.height = crop ? LOOK_FACE : LOOK_BUST;
+  const ctx = c.getContext('2d');
+  if (!im || !im.naturalWidth) return c;
+  ctx.imageSmoothingQuality = 'high';
+  if (crop) { const [fx, fy, fs] = L.f, W = im.naturalWidth; ctx.drawImage(im, fx * W, fy * W, fs * W, fs * W, 0, 0, LOOK_FACE, LOOK_FACE); }
+  else ctx.drawImage(im, 0, 0, LOOK_BUST, LOOK_BUST);
+  return c;
+}
 
 // 顔の輪郭（行 → 左右の列）
 const FACE_ROWS = { 8: [11, 20], 9: [10, 21], 10: [9, 22], 11: [9, 22], 12: [9, 22], 13: [9, 22], 14: [9, 22], 15: [9, 22], 16: [9, 22], 17: [9, 22], 18: [10, 21], 19: [10, 21], 20: [11, 20], 21: [12, 19], 22: [14, 17] };
@@ -360,7 +380,7 @@ function buildAvatarGrid(a, expr) {
 }
 
 const AvaCache = new Map();
-function avaKey(a, expr) { return [a.st, a.hc, a.sk, a.ey, a.ac, a.of, a.oc, a.th].join('.') + ':' + (expr || 'normal'); }
+function avaKey(a, expr) { return lookOf(a) ? 'lk' + a.lk : [a.st, a.hc, a.sk, a.ey, a.ac, a.of, a.oc, a.th].join('.') + ':' + (expr || 'normal'); }
 // 32×32 の透明なキャンバス
 // 丸いアイコンは顔に寄せて切り抜く（表情が見えるように）。全身の絵は札の写真などに使う
 const FACE_CROP = { x: 5, y: 4, s: 22 };
@@ -368,6 +388,7 @@ function avatarCanvas(a, expr, crop) {
   const k = avaKey(a, expr) + (crop ? '#c' : '');
   let c = AvaCache.get(k);
   if (c) return c;
+  if (lookOf(a)) { c = lookCanvas(a, crop); AvaCache.set(k, c); return c; }
   if (crop) {
     c = document.createElement('canvas'); c.width = c.height = FACE_CROP.s;
     c.getContext('2d').drawImage(avatarCanvas(a, expr), -FACE_CROP.x, -FACE_CROP.y);
@@ -385,7 +406,7 @@ const AvaURL = new Map();
 function avatarURL(a, expr, full) {
   const k = avaKey(a, expr) + (full ? '#f' : '#c');
   let u = AvaURL.get(k);
-  if (!u) { u = avatarCanvas(a, expr, !full).toDataURL('image/png'); AvaURL.set(k, u); }
+  if (!u) { u = full && lookOf(a) ? lookOf(a).bust : avatarCanvas(a, expr, !full).toDataURL('image/png'); AvaURL.set(k, u); }
   return u;
 }
 // 丸いアイコン（背景はテーマ色）を ctx の (x, y) に size で描く
@@ -399,7 +420,7 @@ function drawAvatarIcon(ctx, a, expr, x, y, size, o = {}) {
   g.addColorStop(0, tint(th, 0.35)); g.addColorStop(1, th);
   ctx.fillStyle = o.bg || g;
   ctx.fillRect(x, y, size, size);
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = !!lookOf(a);
   ctx.drawImage(avatarCanvas(a, expr, true), x, y, size, size);
   ctx.restore();
 }
