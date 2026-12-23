@@ -285,7 +285,7 @@ function sceneBokeh(ctx, x, y, w, h, colA, colB, rnd, n) {
 }
 function paintPhotoPost(ctx, card, S, m, o) {
   const rnd = mulberry32(card.id * 31 + 5);
-  header(ctx, o, S, m, 64, 15, { sub: m.time });
+  header(ctx, o, S, m, 64, 15, { sub: '下書き' });      // 札は投稿する前のネタ。反応（いいね・コメント）は描かない
   ctx.fillStyle = '#9aa0b8'; ctx.font = fnt(800, 14); ctx.textAlign = 'center'; ctx.fillText('…', 238, 30);
   // 写真
   const px = 14, py = 54, pw = 232, ph = 168;
@@ -300,16 +300,11 @@ function paintPhotoPost(ctx, card, S, m, o) {
   ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(px + pw - 48, py + 16, 3, 60); ctx.fillRect(px + pw - 70, py + 44, 46, 3);
   ctx.imageSmoothingEnabled = !!lookOf(o.ava);
   ctx.drawImage(avatarCanvas(o.ava, m.expr), px + pw / 2 - 64 + 8, py + ph - 128, 128, 128);
-  // 大きな話題ほどハートが舞う
-  for (let k = 0; k < 2 + Math.floor(m.i / 2); k++) Icon.heart(ctx, px + 20 + rnd() * (pw - 40), py + 20 + rnd() * (ph - 60), 9 + rnd() * 8, 'rgba(255,79,163,0.75)');
   ctx.restore();
-  // 反応
-  Icon.heart(ctx, 25, 241, 17, S.c);
-  ctx.fillStyle = '#141a33'; ctx.font = fnt(800, 12.5); ctx.textAlign = 'left';
-  ctx.fillText(fmtCount(m.buzz), 38, 246);
-  Icon.bubble(ctx, 108, 240, 16, '#3b4160');
-  ctx.fillText(fmtCount(m.buzz * 0.032 + 3), 121, 246);
-  Icon.bookmark(ctx, 186, 240, 15, '#3b4160');
+  // 投稿前の印
+  pill(ctx, 14, 231, 74, 20, S.soft);
+  ctx.fillStyle = S.deep; ctx.font = fnt(800, 10.5); ctx.textAlign = 'center'; ctx.fillText('写真つき', 51, 245);
+  ctx.textAlign = 'left';
   // 本文
   ctx.fillStyle = '#141a33';
   const t = fitLines(ctx, m.title, SAFE_R - 16, 2, 800, [15, 14, 13, 12]);
@@ -336,29 +331,24 @@ function paintTextPost(ctx, card, S, m, o) {
   const yTags = 118 + t.lines.length * (t.px + 6) + 2;
   ctx.fillStyle = '#2f6fe6'; ctx.font = fnt(700, 11.5);
   textFit(ctx, m.tags.join(' '), 16, Math.min(yTags, 198), 226);
-  // 引用
-  const qy = 208;
-  ctx.strokeStyle = '#cfd6ea'; ctx.lineWidth = 1.3;
-  ctx.stroke(rectPath(14, qy, 232, 52, 10));
-  const q = m.quoteBy;
-  drawAvatarIcon(ctx, q.ava, 'normal', 22, qy + 7, 17);
-  ctx.fillStyle = '#141a33'; ctx.font = fnt(800, 10.5); ctx.textAlign = 'left';
-  const qw = textFit(ctx, q.name, 44, qy + 19, 60);
-  ctx.fillStyle = '#7a819c'; ctx.font = fnt(500, 9.5);
-  textFit(ctx, q.handle + ' · 1日前', 50 + qw, qy + 19, 140 - qw);
-  ctx.fillStyle = '#2a3150'; ctx.font = fnt(700, 11.5);
-  textFit(ctx, m.quote, 22, qy + 41, 214);
-  // 数
-  const sy = 284;
-  ctx.font = fnt(700, 10.5); ctx.fillStyle = '#5c637e';
-  Icon.bubble(ctx, 21, sy - 4, 12, '#5c637e'); ctx.fillText(fmtCount(m.buzz * 0.05 + 2), 30, sy);
-  Icon.loop(ctx, 82, sy - 4, 13, '#18a76a'); ctx.fillStyle = '#18a76a'; ctx.fillText(fmtCount(m.buzz * 0.21 + 1), 91, sy);
-  Icon.heart(ctx, 143, sy - 4, 12, '#ff4fa3'); ctx.fillStyle = '#e23b8b'; ctx.fillText(fmtCount(m.buzz), 151, sy);
-  ctx.strokeStyle = '#e1e6f2'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(14, 300); ctx.lineTo(SAFE_R, 300); ctx.stroke();
-  Icon.bars(ctx, 21, 320, 11, '#8a90a8');
-  ctx.fillStyle = '#8a90a8'; ctx.font = fnt(700, 10.5); ctx.fillText(fmtCount(m.buzz * 38) + ' 表示', 30, 324);
-  Icon.share(ctx, 150, 319, 13, '#8a90a8');
-  Icon.bookmark(ctx, 176, 319, 12, '#8a90a8');
+  // 下書きの欄（投稿する前のネタ。引用や反応の数は描かない）
+  const qy = 212;
+  ctx.save();
+  ctx.setLineDash([5, 4]); ctx.strokeStyle = '#c3cbe2'; ctx.lineWidth = 1.3;
+  ctx.stroke(rectPath(14, qy, 232, 58, 10));
+  ctx.restore();
+  ctx.fillStyle = '#9aa0b8'; ctx.font = fnt(700, 10.5); ctx.textAlign = 'left';
+  ctx.fillText('メモ', 24, qy + 18);
+  ctx.fillStyle = '#e3e8f4';
+  ctx.fill(rectPath(24, qy + 27, 180, 6, 3));
+  ctx.fill(rectPath(24, qy + 40, 128, 6, 3));
+  // 字数と、投稿のボタン
+  ctx.fillStyle = '#8a90a8'; ctx.font = fnt(700, 10.5);
+  ctx.fillText(`${Math.min(140, String(m.title).length)}/140`, 16, 306);
+  ctx.strokeStyle = S.c; ctx.lineWidth = 1.6;
+  ctx.stroke(rectPath(104, 290, 62, 24, 12));
+  ctx.fillStyle = S.deep; ctx.font = fnt(800, 10.5); ctx.textAlign = 'center'; ctx.fillText('投稿する', 135, 306);
+  ctx.textAlign = 'left';
 }
 
 // ---------- ♦ 告知：告知画像 ----------
@@ -380,7 +370,7 @@ function paintNewsPost(ctx, card, S, m, o) {
   Icon.bell(ctx, 76, 29, 12, '#fff');
   ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.fillText(badge, 85, 33.5);
   ctx.fillStyle = '#8a90a8'; ctx.font = fnt(600, 10.5); ctx.textAlign = 'right';
-  ctx.fillText(m.time, 244, 33);
+  ctx.fillText('下書き', 244, 33);
   // 告知画像
   const px = 14, py = 50, pw = 232, ph = 160;
   ctx.save();
@@ -431,8 +421,7 @@ function paintLivePost(ctx, card, S, m, o) {
   drawAvatarIcon(ctx, o.ava, 'normal', 64, 15, 30, { ring: 2.2, ringColor: S.c });
   ctx.fillStyle = '#141a33'; ctx.font = fnt(800, 13.5); ctx.textAlign = 'left';
   textFit(ctx, o.name, 101, 28, 140);
-  ctx.fillStyle = '#e8384f'; ctx.beginPath(); ctx.arc(105, 38, 3.4, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#e8384f'; ctx.font = fnt(800, 10); ctx.fillText('配信中', 112, 42);
+  ctx.fillStyle = '#7a819c'; ctx.font = fnt(800, 10); ctx.fillText('配信の予定', 101, 42);      // 札は配信する前のネタ。配信中の印・視聴者数・コメントは描かない
   // サムネ
   const px = 14, py = 52, pw = 232, ph = 156;
   ctx.save();
@@ -452,45 +441,31 @@ function paintLivePost(ctx, card, S, m, o) {
   ctx.beginPath(); ctx.moveTo(px, py + ph - 30); ctx.lineTo(px + pw, py + ph - 30); ctx.stroke(); ctx.globalAlpha = 1;
   ctx.imageSmoothingEnabled = !!lookOf(o.ava);
   ctx.drawImage(avatarCanvas(o.ava, m.expr), px + pw - 132, py + ph - 128, 128, 128);
-  // LIVE と視聴者数
-  pill(ctx, px + pw - 52, py + 8, 44, 19, '#ff2d55');
-  ctx.fillStyle = '#fff'; ctx.font = fnt(400, 12, FONT_PIXEL); ctx.textAlign = 'center'; ctx.fillText('LIVE', px + pw - 30, py + 22);
+  // 予定の印と日時
+  pill(ctx, px + 56, py + 8, 44, 19, S.c);
+  ctx.fillStyle = '#fff'; ctx.font = fnt(800, 10.5); ctx.textAlign = 'center'; ctx.fillText('予定', px + 78, py + 21.5);
   ctx.textAlign = 'left';
-  const vtxt = fmtCount(liveViewers(m)) + '人が視聴中';
+  const vtxt = m.date + '〜';
   ctx.font = fnt(800, 9.5);
-  const vw = ctx.measureText(vtxt).width + 22;
-  pill(ctx, px + pw - vw - 6, py + ph - 24, vw, 18, 'rgba(0,0,0,0.6)');
-  Icon.person(ctx, px + pw - vw + 4, py + ph - 15, 10, '#fff');
-  ctx.fillStyle = '#fff'; ctx.fillText(vtxt, px + pw - vw + 12, py + ph - 11);
-  // コメント
-  m.chat.forEach((line, k) => {
-    const cy = py + 54 + k * 24;
-    ctx.font = fnt(800, 9.5);
-    const w = Math.min(112, ctx.measureText(line).width + 32);
-    pill(ctx, px + 6, cy, w, 19, 'rgba(255,255,255,0.88)');
-    ctx.fillStyle = ['#ff9ec8', '#7cc8ff', '#ffd166'][k];
-    ctx.beginPath(); ctx.arc(px + 15, cy + 9.5, 5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#20263f'; textFit(ctx, line, px + 24, cy + 13.5, w - 26);
-  });
+  const vw = ctx.measureText(vtxt).width + 14;
+  pill(ctx, px + 6, py + ph - 24, vw, 18, 'rgba(0,0,0,0.6)');
+  ctx.fillStyle = '#fff'; ctx.fillText(vtxt, px + 13, py + ph - 11);
   ctx.restore();
   // タイトル
   ctx.fillStyle = '#141a33';
-  const t = fitLines(ctx, (m.i >= 9 && m.stage >= 3 ? '【神回】' : '【配信】') + m.title, 230, 2, 800, [14, 13, 12, 11.5]);
+  const t = fitLines(ctx, '【配信】' + m.title, 230, 2, 800, [14, 13, 12, 11.5]);
   t.lines.forEach((l, k) => { ctx.textAlign = 'left'; ctx.fillText(l, 15, 228 + k * (t.px + 4)); });
-  // ボタン
+  // ボタン（通知と共有。反応の数は描かない）
   const by = 262;
-  pill(ctx, 14, by, 66, 22, S.soft);
-  Icon.heart(ctx, 26, by + 11, 11, S.deep);
-  ctx.fillStyle = S.deep; ctx.font = fnt(800, 10.5); ctx.fillText(fmtCount(m.buzz * 0.08 + 3), 35, by + 15);
-  pill(ctx, 86, by, 52, 22, '#eef1f8');
-  Icon.bubble(ctx, 97, by + 10, 11, '#3b4160');
-  ctx.fillStyle = '#3b4160'; ctx.fillText(fmtCount(m.buzz * 0.01 + 1), 105, by + 15);
-  pill(ctx, 144, by, 52, 22, '#eef1f8');
-  Icon.share(ctx, 155, by + 11, 11, '#3b4160');
-  ctx.fillStyle = '#3b4160'; ctx.fillText('共有', 163, by + 15);
+  pill(ctx, 14, by, 78, 22, S.c);
+  Icon.bell(ctx, 27, by + 11, 11, '#fff');
+  ctx.fillStyle = '#fff'; ctx.font = fnt(800, 10.5); ctx.fillText('通知する', 36, by + 15);
+  pill(ctx, 98, by, 52, 22, '#eef1f8');
+  Icon.share(ctx, 109, by + 11, 11, '#3b4160');
+  ctx.fillStyle = '#3b4160'; ctx.fillText('共有', 117, by + 15);
   ctx.fillStyle = '#2f6fe6'; ctx.font = fnt(700, 11.5);
   textFit(ctx, m.tags.join(' '), 16, 312, SAFE_R - 16);
-  textFit(ctx, '#' + (rnd() < 0.5 ? 'アーカイブあり' : '見逃し配信'), 16, 330, SAFE_R - 16);
+  textFit(ctx, '#' + (rnd() < 0.5 ? '配信予定' : '待機所あり'), 16, 330, SAFE_R - 16);
 }
 
 // 特別な札の印（8＝VIRAL、J＝REVERSE、♠3＝COUNTER）
@@ -621,7 +596,7 @@ function paintCardBack() {
   paintLogoMark(ctx, W / 2, H / 2 - 8, 50, '#ff6fb8', '#3fe0ff', 6);
   ctx.restore();
   ctx.fillStyle = '#ffffff'; ctx.font = fnt(400, 15, FONT_DISPLAY); ctx.textAlign = 'center';
-  ctx.fillText('SNS大富豪', W / 2, H / 2 + 72);
+  ctx.fillText('バズ富豪', W / 2, H / 2 + 72);
   return c;
 }
 

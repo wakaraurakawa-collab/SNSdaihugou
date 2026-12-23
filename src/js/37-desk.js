@@ -88,10 +88,10 @@ function makeWin(h, s, o = {}) {
   el.className = 'win rwin';
   el.style.setProperty('--th', themeColor(h.ava));
   el.setAttribute('aria-label', `${h.name}（${h.handle}）`);
-  el.innerHTML = `<div class="win-bar"><span class="lights"><i></i><i></i><i></i></span><span class="tab"><img class="tab-ico${lookOf(h.ava) ? ' ph' : ''}" src="${avatarURL(h.ava, 'normal')}" alt=""><span class="tab-spin"></span><span class="tab-t">${esc(h.name)}</span></span><span class="w-hot">話題中</span><span class="w-fol w-fol2" aria-hidden="true">${ICO.person}<b class="w-fn">0</b></span></div>`
+  el.innerHTML = `<div class="win-bar"><span class="lights"><i></i><i></i><i></i></span><span class="tab"><img class="tab-ico${lookOf(h.ava) ? ' ph' : ''}" src="${avatarURL(h.ava, 'normal')}" alt=""><span class="tab-spin"></span><span class="tab-t">${esc(h.name)}</span></span><span class="bar-addr">${LOCK_SVG}<span>tl.local/<b>${esc(h.handle)}</b></span></span><span class="w-hot">話題中</span><span class="w-fol w-fol2" aria-hidden="true">${ICO.person}<b class="w-fn">0</b></span></div>`
     + `<div class="win-url"><span class="nav">‹ ›</span><span class="url">${LOCK_SVG}<span>tl.local/<b>${esc(h.handle)}</b></span></span></div>`
     + `<div class="win-body"><div class="cover"></div>${lookFullURL(h.ava) ? `<img class="w-tachie" src="${lookFullURL(h.ava)}" alt="">` : ''}`
-    + `<div class="w-prof">${moodAva(h, o.expr || 'normal', 'w-ava')}<div class="w-id"><b class="w-name">${esc(h.name)}</b><span class="w-handle">${esc(h.handle)}</span><span class="w-fol" title="チャンネル登録者">${ICO.person}<b class="w-fn">0</b><small>登録者</small></span></div><span class="w-badge">${titleBadge(h, o.isNew)}</span></div>`
+    + `<div class="w-prof">${moodAva(h, o.expr || 'normal', 'w-ava')}<div class="w-id"><b class="w-name">${esc(h.name)}</b><span class="w-handle">${esc(h.handle)}</span><span class="w-fol" title="チャンネル登録者">${ICO.person}<b class="w-fn">0</b><small>登録者</small></span></div><span class="w-badge">${titleBadge(h, o.isNew)}</span>${followBtnHTML(h)}</div>`
     + `<div class="w-stats"><div class="w-row w-hand"><span class="backs"></span><b class="w-count">0</b><small>枚</small></div>`
     + `<div class="w-row w-live">${liveHTML()}${powHTML()}</div>${GAUGE_HTML}</div>`
     + `<div class="w-meta">${o.meta || ''}</div>`
@@ -287,8 +287,15 @@ function setHolder(s) {
 // ---------- タイムライン ----------
 const Feed = { posts: [], topic: 0 };   // いまの話題の投稿（新しい順）と、その月の何番目の話題か
 // 今月の記録（月末の「今月のハイライト」用）：投稿・トレンド・パスの数
-const MonthStats = { posts: [], trends: [], passes: {}, nPosts: {} };
-function statsReset() { MonthStats.posts = []; MonthStats.trends = []; MonthStats.passes = {}; MonthStats.nPosts = {}; }
+const MonthStats = { posts: [], trends: [], passes: {}, nPosts: {}, tips: [] };
+function statsReset() { MonthStats.posts = []; MonthStats.trends = []; MonthStats.passes = {}; MonthStats.nPosts = {}; MonthStats.tips = []; MonthStats.foul = null; }
+// 自分の反則上がりを覚えておく（始末書に載せる：日付・時刻・締めに使った投稿）
+function statsFoul() {
+  const mine = MonthStats.posts.filter(p => p.h && p.h.isPlayer);
+  MonthStats.foul = { day: Feed.day || 1, clock: Feed.clock || 21 * 60, title: mine.length ? mine[mine.length - 1].title : '' };
+}
+// 自分あての投げ銭を覚えておく（月次活動報告の「投げ銭の状況」に載せる）
+function statsTip(h, name, amt, msg) { if (h && h.isPlayer && amt > 0) MonthStats.tips.push({ name, amt, msg: msg || '' }); }
 function statsPost(h, play, eff, rev, buzz) {
   MonthStats.posts.push({ h, title: playTitle(play, h), buzz, suit: playTopCard(play) ? playTopCard(play).s : -1, fx: postFx(play, eff) });
   MonthStats.nPosts[h.id] = (MonthStats.nPosts[h.id] || 0) + 1;
@@ -331,7 +338,7 @@ function setTopicNo(n) {
   }
   Feed.topic = n;
   const el = $('fhTopic');
-  if (el) { el.textContent = n ? `${calMonth()}月${Feed.day}日` : ''; el.hidden = !n; }
+  if (el) { el.textContent = `${calMonth()}月${n ? Feed.day : 1}日`; el.hidden = false; }     // 最初の投稿の前から、月の1日を出しておく（見出しを空にしない）
 }
 // 投稿の日時（同じ日の中では、投稿のたびに数分ずつ進む）
 function postStamp() {
@@ -355,14 +362,14 @@ function playKind(play) {
 }
 function postFx(play, eff) {
   const out = [];
-  if (play.cards.some(c => c.r === 16)) out.push(['GLITCH', '#6b4cff']);
+  if (play.cards.some(c => c.r === 16)) out.push(['GLITCH', '#17171f']);
   if (eff) {
-    if (eff.revolution !== undefined) out.push([eff.revolution ? '革命' : '革命返し', '#3b82ff']);
+    if (eff.revolution !== undefined) out.push([eff.revolution ? '革命' : '革命返し', '#17171f']);
     if (eff.eightCut) out.push(['8切り', '#ff2d7a']);
-    if (eff.elevenBack) out.push(['11バック', '#8b5cff']);
-    if (eff.spade3) out.push(['スペ3返し', '#0ea5b7']);
+    if (eff.elevenBack) out.push(['11バック', '#17171f']);
+    if (eff.spade3) out.push(['スペ3返し', SNS_SUIT[0].c]);
     if (eff.lock) out.push(['縛り', SNS_SUIT[eff.lock[0]].c]);
-    if (eff.rankLock) out.push(['階段縛り', '#ff5fae']);
+    if (eff.rankLock) out.push(['階段縛り', '#ff2d7a']);
   }
   return out.map(([t, c]) => `<span style="--fc:${c}">${t}</span>`).join('');
 }
@@ -389,6 +396,7 @@ function relevel() {
   Feed.posts.forEach((p, i) => {
     const lv = Math.min(i, 2);
     if (p.lv !== lv) { p.el.classList.remove('lv0', 'lv1', 'lv2'); p.el.classList.add('lv' + lv); p.lv = lv; }
+    p.el.classList.toggle('beaten', i > 0 && Feed.posts[i - 1] && Feed.posts[i - 1].h !== p.h);     // 別の人に上書きされた投稿
     // 投稿の日時は載せたときのまま（月の中の日付。古くなっても変えない）
   });
 }
@@ -414,7 +422,9 @@ function feedAddPost(h, play, eff, s, o = {}) {
   wrap.className = 'pw closed';
   wrap.setAttribute('role', 'listitem');
   const buzz = playBuzz(play, !!o.rev, ownerStage(h));
-  wrap.innerHTML = postHTML(h, play, eff, Object.assign({ buzz }, o));
+  const ride = rideText(play, h, eff, !!o.rev);      // 話題が立っていれば、その話題への被せ（24-ride.js）
+  RideSaid.set(play, ride);
+  wrap.innerHTML = postHTML(h, play, eff, Object.assign({ buzz, ride }, o));
   if (s >= 0) statsPost(h, play, eff, !!o.rev, buzz);
   if (!Feed.posts.length) setTopicNo(Feed.topic + 1);     // 場が空なら、新しい話題の始まり（＝日付が進む）
   { const tm = wrap.querySelector('.p-time'); if (tm) tm.innerHTML = postStamp(); }
@@ -439,7 +449,9 @@ function trendOf(posts, why) {
   const top = posts[0];
   const h = top.h, play = top.play;
   const card = playTopCard(play);
-  const [tag, noun, stage] = trendWordsFor(play, h);
+  const stage = trendWordsFor(play, h)[2];
+  const first = posts[posts.length - 1];      // 話題を立てた投稿。トレンドの言葉は、立った話題のもの
+  const [tag, noun] = trendWordsFor(first.play, first.h);
   const name = h.name + 'さん';
   const n = play.cards.length;
   let cat = card ? `${SNS_SUIT[card.s].ja}のトレンド` : 'みんなのトレンド', sum;
@@ -449,13 +461,14 @@ function trendOf(posts, why) {
     sum = victim ? `${name}の指摘で${victim.name}さんの投稿が失速` : `${name}の指摘で話題が収束`;
   } else if (why === 'eight') {
     cat += ' · 急上昇';
-    sum = `${name}の${noun}がバズって話題をさらう`;
+    sum = first.h !== h ? `${name}がバズって、${first.h.name}さんの${noun}をさらう` : `${name}の${noun}がバズって話題をさらう`;
   } else if (!card) sum = `${name}の${noun}で${JOKER_TREND_TAIL[stage - 1]}`;
   else if (top.eff && top.eff.revolution !== undefined) {
     cat += ' · 急上昇';
     sum = `${name}の${play.type === 'seq' ? n + '連続投稿' : noun + n + '連投'}で${top.eff.revolution ? 'アルゴリズムが激変' : 'アルゴリズムが元通りに'}`;
   } else if (play.type === 'seq') sum = `${name}が${n}連続投稿で注目`;
   else if (n > 1) sum = `${name}が${noun}を${n}連投して注目`;
+  else if (first.h !== h) sum = `${name}が、${first.h.name}さんの${noun}の話題をさらう`;
   else {
     const st = postStrength(card.r, top.rev);
     sum = st >= 10 ? `${name}の${noun}に注目集まる` : st <= 2 ? `${name}の${noun}がじわじわ話題に` : `${name}が${noun}で注目`;
@@ -506,7 +519,8 @@ function feedTyping(s) {
   const h = seats[s];
   if (s == null || s < 0 || !h) { feedNote(''); return; }
   const fresh = !(game && game.field && game.field.top);
-  if (s === 0) feedNote(`${avaImg(h, exprFor(0), 'cp-ava')}<span class="cp-t"><b>あなたの番</b>　${fresh ? '場は空です。好きな札を出そう' : '場の札より強い札を出そう'}</span>`, true);
+  // 自分の番はここに出さない（手札の上の「あなたの番」と重なるので、行は空にしておく）
+  if (s === 0) feedNote('<span class="cp-t"></span>');
   else feedNote(`${avaImg(h, exprFor(s), 'cp-ava')}<span class="cp-t"><b>${esc(h.name)}</b> が${fresh ? '新しい話題を' : '返信を'}入力中</span><span class="dots"><i></i><i></i><i></i></span>`);
 }
 
@@ -545,7 +559,7 @@ function updateChips(flipStairs) {
   StatusBadges.set('upd', live && game.revolution ? `${ICO.upd}革命<small>強さ逆転中</small>` : '', 'u');
   StatusBadges.set('rev', f && f.elevenBack ? `${ICO.rev}11バック<small>強さ逆転中</small>` : '', 'r');
   if (f && f.lock) {
-    const el = StatusBadges.set('lock', `${LOCK_SVG}<span>${f.lock.map(s => suitHtml(s)).join(' ')}縛り</span><small>このマークだけ</small>`, f.lock.join());
+    const el = StatusBadges.set('lock', `${LOCK_SVG}<span>${f.lock.map(s => suitHtml(s)).join(' ')}縛り</span><small>${f.lock.map(s => SNS_SUIT[s].ja).join('・')}だけ</small>`, f.lock.join());
     if (el) el.style.setProperty('--bc', SNS_SUIT[f.lock[0]].c);
   } else StatusBadges.set('lock', '');
   if (f && f.rankLock && f.top) {
@@ -614,12 +628,7 @@ function buildChain(animate) {
     const dist = Math.min(t, 1 - t) * 2;
     const d = animate ? Math.round(dist * 520) : 0;
     const deg = (p.a * 180 / Math.PI).toFixed(1);
-    out.push(`<g transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${deg})"><g class="lk" style="--d:${d}ms;--d2:${Math.round((1 - dist) * 220)}ms"><g transform="scale(${link})" fill="${glow(s)}" fill-opacity="0.18" stroke="${glow(s)}" stroke-width="${sw}" stroke-linejoin="round">${suitShapeSvg(s)}</g></g></g>`);
-    // 隣の輪とのつなぎ
-    const q = per.at((i + 1) / n * per.total);
-    const qa = ((p.a + q.a) / 2) * 180 / Math.PI;
-    const mid = per.at((t + 0.5 / n) * per.total);
-    out.push(`<g transform="translate(${mid.x.toFixed(1)} ${mid.y.toFixed(1)}) rotate(${(Math.abs(p.a - q.a) > Math.PI ? p.a * 180 / Math.PI : qa).toFixed(1)})"><g class="lk" style="--d:${d + 40}ms;--d2:${Math.round((1 - dist) * 220)}ms"><ellipse rx="5" ry="2.4" fill="none" style="stroke:var(--chain-ring)" stroke-width="1.9"/></g></g>`);
+    out.push(`<g transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${deg})"><g class="lk" style="--d:${d}ms;--d2:${Math.round((1 - dist) * 220)}ms"><g transform="scale(${link})" fill="${glow(s)}" stroke="#fff" stroke-width="${sw}" stroke-linejoin="round" paint-order="stroke">${suitShapeSvg(s)}</g></g></g>`);
   }
   svg.innerHTML = out.join('');
   if (!animate) svg.querySelectorAll('.lk').forEach(e => { e.style.animation = 'none'; });
@@ -627,8 +636,8 @@ function buildChain(animate) {
 function padlockSVG(suits) {
   const c = SNS_SUIT[suits[0]].c;
   const n = suits.length, size = n === 1 ? 22 : 16;
-  const glyphs = suits.map((s, i) => `<g transform="translate(${40 + (i - (n - 1) / 2) * size * 1.15} 62) scale(${size})" fill="${SNS_SUIT[s].c}">${suitShapeSvg(s)}</g>`).join('');
-  return `<svg viewBox="0 0 80 90"><g class="shackle"><path d="M24 46V29a16 16 0 0 1 32 0v17" fill="none" stroke="#c3cae6" stroke-width="7.5" stroke-linecap="round"/></g><rect x="8" y="40" width="64" height="46" rx="11" fill="#141a35" stroke="${c}" stroke-width="3"/>${glyphs}</svg>`;
+  const glyphs = suits.map((s, i) => `<g transform="translate(${40 + (i - (n - 1) / 2) * size * 1.15} 62) scale(${size})" fill="#fff">${suitShapeSvg(s)}</g>`).join('');
+  return `<svg viewBox="0 0 80 90"><g class="shackle"><path d="M24 46V29a16 16 0 0 1 32 0v17" fill="none" stroke="#17171f" stroke-width="7.5" stroke-linecap="round"/></g><rect x="8" y="40" width="64" height="46" rx="8" fill="${c}" stroke="#17171f" stroke-width="3.5"/>${glyphs}</svg>`;
 }
 function layoutChain() {
   if (!Lock.on || !Lay.feed) return;

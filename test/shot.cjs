@@ -152,6 +152,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     console.log('give layout', JSON.stringify(info));
     await page.click('#btnPlay');
     await wait(1500);
+    if (await page.locator('.note.ws .ws-react').count()) { await page.locator('.note.ws .ws-react').first().click(); console.log('react:', await page.locator('.note.ws .ws-react').first().textContent()); }
+    console.log('goda:', JSON.stringify(await page.evaluate(() => window.__dyn.Notify.items.filter(n => /企画|本/.test(n.text || '')).map(n => n.text))));
     await shot(`g-given-${tag}`);
   }
 

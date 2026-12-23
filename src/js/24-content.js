@@ -3,10 +3,11 @@
 //  文面の一覧は 23-posts.js
 // ================================================================
 const SNS_SUIT = {
-  0: { key: 'talk', ja: 'トーク', en: 'TALK', tag: '#トーク', c: '#3b82ff', c2: '#7cc8ff', deep: '#1747b8', bg: '#f3f7ff', soft: '#dce8ff' },
-  1: { key: 'emotion', ja: '共感', en: 'EMOTION', tag: '#共感', c: '#ff4fa3', c2: '#ffa3cf', deep: '#c0186d', bg: '#fff4f9', soft: '#ffdcec' },
-  2: { key: 'news', ja: '告知', en: 'NEWS', tag: '#告知', c: '#ff453a', c2: '#ff9d6c', deep: '#bf1f16', bg: '#fff5f2', soft: '#ffe0d8' },
-  3: { key: 'stream', ja: '企画', en: 'STREAM', tag: '#企画', c: '#14c27a', c2: '#74ecb8', deep: '#0b8a54', bg: '#f1fff8', soft: '#d3f7e6' },
+  // 4色刷りのインキとして選ぶ。色相だけでなく明るさも離し、♥（ピンク）と♦（朱）が紛れないようにする
+  0: { key: 'talk', ja: 'トーク', en: 'TALK', tag: '#トーク', c: '#2450e0', c2: '#86a6ff', deep: '#17389f', bg: '#f2f5ff', soft: '#dbe4ff' },
+  1: { key: 'emotion', ja: '共感', en: 'EMOTION', tag: '#共感', c: '#f23d8f', c2: '#ff9cc6', deep: '#b81a66', bg: '#fff3f8', soft: '#ffdbea' },
+  2: { key: 'news', ja: '告知', en: 'NEWS', tag: '#告知', c: '#f26a1b', c2: '#ffb27a', deep: '#b5470a', bg: '#fff6ef', soft: '#ffe2cc' },
+  3: { key: 'stream', ja: '企画', en: 'STREAM', tag: '#企画', c: '#0c9f6c', c2: '#6fdcb0', deep: '#08724d', bg: '#effcf6', soft: '#d0f3e3' },
 };
 const suitNeon = s => (SNS_SUIT[s] || SNS_SUIT[0]).c;
 
@@ -53,17 +54,22 @@ function postInfo(card, owner) {
   const stage = ownerStage(o);
   const age = ownerAge(o);
   const x = Object.assign({ age, ann: anniversary(age), span: careerSpan(age), stage }, followerMark(o.followers || 0));
-  let c, isOv = false;
-  if (card.r === 16) c = JOKER_POSTS[stage - 1];
-  else {
+  let c, isOv = false, vp = { kind: '' };
+  if (card.r === 16) {
+    vp = voicePick(card, o);
+    c = (vp.cell && stageCell(vp.cell, stage)) || JOKER_POSTS[stage - 1];
+  } else {
     const i = card.r - 3;
     const era = ERA_POSTS[Clock.era];
     let ov = era && era[i] && era[i][card.s];
     if (ov && !ov.t) ov = ov[ownerRole(o)] || ov.d;
     isOv = !!ov;
-    c = ov || stageCell(POSTS[card.s][i], stage);
+    if (!ov) vp = voicePick(card, o);      // 本人の文面／事務的な文面（23-voice.js）
+    c = ov || stageCell(vp.cell || POSTS[card.s][i], stage);
   }
-  return { title: resolveText(c.t, x), tag: resolveText(c.tag, x), noun: resolveText(c.n, x), stage, ov: isOv };
+  const noun = resolveText(c.n, x);
+  const title = vp.kind === 'office' ? vp.title.replace('{n}', noun) : resolveText(c.t, x);
+  return { title, tag: resolveText(c.tag, x), noun, stage, ov: isOv, kind: vp.kind, bodies: vp.bodies || null, tail: vp.tail || null };
 }
 
 // 写真・サムネに写る表情
@@ -77,7 +83,7 @@ const CARD_TAGS = {
   1: ['#Vtuber', '#おはようVtuber', '#てぇてぇ', '#同期', '#感謝', '#ねこ', '#記念日', '#ファンアート', '#おやすみVtuber'],
   0: ['#質問箱', '#雑談', '#考察', '#ファクトチェック', '#語り', '#凸待ち', '#お悩み相談', '#トーク'],
   2: ['#告知', '#お知らせ', '#コラボ', '#解禁', '#グッズ', '#イベント', '#配信予定', '#拡散希望'],
-  3: ['#配信', '#参加型', '#ゲーム実況', '#初見歓迎', '#コラボ配信', '#歌枠', '#耐久配信', '#神回'],
+  3: ['#配信', '#参加型', '#ゲーム実況', '#初見歓迎', '#コラボ配信', '#歌枠', '#耐久配信', '#企画'],
 };
 const QUOTE_LINES = ['それ、どこ情報？', 'ちょっと冷静になろう', 'もう聞き飽きた…', 'わかる、それな', 'その人の話も聞きたい', '一言で燃えてて草', 'えっ逆だったの！？', '保存して読みます', 'それ本当に正しい？', '詳しくて助かる', 'これは事件', '常識が変わった', '歴史が動いた瞬間'];
 const QUOTE_SMALL = ['神回だった', 'ファンになりました', '泣いた'];       // 駆け出しまでは大げさにしない
@@ -87,7 +93,8 @@ const CHAT_LINES = ['こんばんは！', 'ないす！！', 'きたー！', '�
 const NEWS_BADGES = [null, ['お知らせ', 'お知らせ', 'ご報告', '大事なお知らせ'], ['お知らせ', '告知', 'ご報告', '重大発表'], ['お知らせ', '告知', '重大発表', '重大発表'],
   ['お知らせ', '告知', '重大発表', '超重大発表'], ['お知らせ', '告知', '重大発表', '超重大発表']];
 const NEWS_BADGE = (i, stage) => NEWS_BADGES[stage || 5][i <= 2 ? 0 : i <= 6 ? 1 : i <= 10 ? 2 : 3];
-const textPostLabel = (i, stage) => i >= 9 && stage >= 4 ? `トレンド ${13 - i}位` : i >= 9 && stage === 3 ? '急上昇のポスト' : i >= 5 ? '話題のポスト' : '最新のポスト';
+// ♠ の札の見出し。札は投稿する前のネタなので、反響（トレンド何位）ではなくネタの温め具合で言う
+const textPostLabel = (i, stage) => i >= 9 ? '本命のネタ' : i >= 5 ? '温めていたネタ' : '小ネタ';
 const TIME_AGO = ['たった今', '1分前', '3分前', '12分前', '28分前', '1時間前', '2時間前', '5時間前'];
 const QUOTE_ACCOUNTS = [
   { name: 'みなと', handle: '@minato_oo', ava: { st: 0, hc: 8, sk: 1, ey: 7, ac: 2, of: 1, oc: 3, th: 6 } },

@@ -1,0 +1,46 @@
+// DMが「大きく出る → 1行に畳む → 積む → タップで開く」を確かめる： node test/scenarios/dmstack.cjs 390x844
+const { chromium } = require('playwright-core');
+const path = require('path');
+const { OUT, BASE, CHROME, fontRoutes } = require('../_env.cjs');
+(async () => {
+  const [w, h] = (process.argv[2] || '390x844').split('x').map(Number);
+  const browser = await chromium.launch({ executablePath: CHROME });
+  const page = await browser.newPage({ viewport: { width: w, height: h } });
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await fontRoutes(page);
+  await page.goto(BASE + '/test/index.html');
+  await page.waitForFunction(() => window.__dyn);
+  await page.click('#btnFound');
+  await page.waitForFunction(() => window.__dyn.UI.mode === 'play', null, { timeout: 60000 });
+  const state = () => page.evaluate(() => [...document.querySelectorAll('#notes .note:not(.out)')].map(n => (n.classList.contains('mini') ? 'mini' : 'BIG') + (n.classList.contains('stay') ? '+stay' : '') + ':' + n.querySelector('.nt-mini b').textContent));
+  const push = (k, text) => page.evaluate(([k, text]) => { const D = window.__dyn; D.pushNote(D.makeNote(k, text ? { text } : {})); }, [k, text]);
+  const shot = n => page.screenshot({ path: path.join(OUT, `dmstack-${n}-${w}x${h}.png`) });
+  await page.evaluate(() => { document.getElementById('me').classList.remove('myturn'); document.getElementById('notes').innerHTML = ''; });
+  await push('collab'); await page.waitForTimeout(400);
+  console.log('1 届いた直後:', await state()); await shot(1);
+  await page.waitForTimeout(1300);
+  console.log('2 畳まれた:', await state());
+  await push('peak', '今月は1位を守ってください。数字は見ています。'); await page.waitForTimeout(1500);
+  await push('tip'); await page.waitForTimeout(1500);
+  console.log('3 積まれた:', await state()); await shot(2);
+  await page.evaluate(() => document.getElementById('me').classList.add('myturn'));
+  await push('art'); await page.waitForTimeout(300);
+  console.log('4 自分の番に届いた:', await state()); await shot(3);
+  console.log('4b 種類:', await page.evaluate(() => [...document.querySelectorAll('#notes .note.mini')].map(n => (n.classList.contains('quick') ? 'quick' : n.classList.contains('more') ? 'more' : '?') + ':' + n.querySelector('.nt-mini b').textContent)));
+  await page.locator('#notes .note.mini:not(.stay):not(.grave) .mn-re').first().click(); await page.waitForTimeout(250); await shot(5);
+  console.log('4c 収まっているDMをタップ:', await page.evaluate(() => [...document.querySelectorAll('#notes .note')].map(n => (n.classList.contains('reacted') ? 'REACTED' : n.classList.contains('mini') ? 'mini' : 'BIG') + ':' + n.querySelector('.nt-mini b').textContent)));
+  await page.waitForTimeout(900);
+  await page.evaluate(() => { const D = window.__dyn; D.pushNote(D.makeNote('nag', { text: 'チーフマネージャーの郷田です。今月の数字について、長い話になります。まず登録者の伸び、次に同接、最後に来月の目標の三点です。時間を取ってください。' })); });
+  await page.waitForTimeout(400);
+  console.log('4d 長いDM:', await page.evaluate(() => [...document.querySelectorAll('#notes .note.mini')].map(n => (n.classList.contains('quick') ? 'quick' : 'more') + ':' + n.querySelector('.nt-mini b').textContent)));
+  await page.locator('#notes .note.stay.mini.more').first().click(); await page.waitForTimeout(350);
+  console.log('5 積まれた長いDMをタップ（開かずに反応）:', await state()); await shot(4);
+  // v21.55：コメント欄の上に積まれたDMは、長くてもタップで 👍 がついて消える（開かない）。少し待つだけ
+  await page.waitForTimeout(1100);
+  console.log('6 了解のあと:', await state());
+  await page.waitForTimeout(9000);
+  console.log('7 時間がたったあと:', await state());
+  console.log('errors:', errors.length, errors);
+  await browser.close();
+})();

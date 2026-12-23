@@ -18,7 +18,16 @@ function romaFor(name) {
   return slug || 'me' + (Pending.digits || (Pending.digits = String(100 + Math.floor(Math.random() * 900))));
 }
 function pendingHandle() { return '@' + Pending.roma + Pending.tail; }
+// 名前の文字の大きさ：告知画像の幅に収まるよう、文字数で決める（全角1・半角0.6として数える）
+function fitPosterName() {
+  const el = $('houseName'), box = $('poster');
+  if (!el || !box) return;
+  const w = Array.from(el.value || 'あ').reduce((a, c) => a + (/[ -~]/.test(c) ? 0.62 : 1), 0);
+  const room = (box.clientWidth || 360) * (box.clientWidth >= 600 ? 0.62 : 0.9);
+  el.style.setProperty('--name-size', Math.round(clamp(Math.min(room / Math.max(2, w), (box.clientHeight || 480) * 0.17), 26, box.clientWidth >= 600 ? 104 : 76)) + 'px');
+}
 function syncHandle() {
+  fitPosterName();
   Pending.roma = romaFor(($('houseName').value || '').trim());
   $('handleLine').textContent = pendingHandle();
 }
@@ -27,16 +36,17 @@ function showPendingAva() {
   const a = Pending.ava, T = TALENTS[a.lk];
   $('avaPreview').innerHTML = `<span class="tachie-card" style="--th:${themeColor(a)}"><img src="${lookFullURL(a)}" alt=""></span>`;
   $('houseName').value = T.name;
+  $('poster').style.setProperty('--th', themeColor(a));     // 告知画像の色の面は、立ち絵のテーマ色
   syncHandle();
 }
 function rerollAvatar() {
   Pending.ava = makeAvatar(Math.random);
-  Pending.ava.lk = Math.floor(Math.random() * LOOKS.length);
+  Pending.ava.lk = ON_LOOKS[Math.floor(Math.random() * ON_LOOKS.length)];      // 選べるのは、いま出しているタレントだけ
   showPendingAva();
 }
 function nextLook() {
   if (!Pending.ava) return rerollAvatar();
-  Pending.ava.lk = (Pending.ava.lk + 1) % LOOKS.length;
+  Pending.ava.lk = ON_LOOKS[(ON_LOOKS.indexOf(Pending.ava.lk) + 1) % ON_LOOKS.length];
   showPendingAva();
 }
 function rerollName() {
@@ -83,6 +93,8 @@ function openTitle(fresh, saved) {
 
 function wireUI() {
   $('avaPick').onclick = () => { nextLook(); Sound.resume(); Sound.play('select'); };
+  $('avaPick2').onclick = $('avaPick').onclick;
+  window.addEventListener('resize', fitPosterName);
   $('nameDice').onclick = () => { rerollName(); rerollAvatar(); Sound.resume(); Sound.play('select'); };
   $('houseName').addEventListener('input', syncHandle);
   $('setupForm').addEventListener('submit', e => {
@@ -110,6 +122,7 @@ function wireUI() {
   $('helpClose').onclick = () => closeOverlay('helpScreen');
   $('btnMenu').onclick = () => openOverlay('menuScreen');
   $('mClose').onclick = () => closeOverlay('menuScreen');
+  testBoot();      // テストプレイ（放置で早送り）
   $('mHelp').onclick = () => { closeOverlay('menuScreen'); openOverlay('helpScreen'); };
   $('mTitle').onclick = () => { closeOverlay('menuScreen'); backToTitle(false); };
   $('btnHouses').onclick = () => toggleSide();
@@ -274,9 +287,9 @@ const FontState = { okAtPaint: false };
 const FONT_CHECKS = ['400 40px "Dela Gothic One"', '800 14px "M PLUS Rounded 1c"'];
 async function loadFonts() {
   if (!document.fonts || !document.fonts.load) return;
-  const glyphs = cardGlyphs() + 'SNS大富豪強さ逆転中（革命返し）次はこのマークだけ縛り階段11バック8切りスペ3#共感#トーク#告知#企画';
+  const glyphs = cardGlyphs() + 'バズ富豪。勢いが尽きたら、卒業YOI-NO-9CHISNS大富豪強さ逆転中（革命返し）次はこのマークだけ縛り階段11バック8切りスペ3#共感#トーク#告知#企画';
   const jobs = [
-    document.fonts.load('400 40px "Dela Gothic One"', 'AJQK0123456789JOKERVIRALREVERSECOUNTERSNS大富豪PASSFACTCHECK11BACK—♠位反則都落ち卒業陥落8切りバックスペ3返し革命縛り階段の勝ち交換'),
+    document.fonts.load('400 40px "Dela Gothic One"', 'AJQK0123456789JOKERVIRALREVERSECOUNTERBUZZFUGOバズ富豪。勢いが尽きたら、卒業YOI-NO-9CHISNS大富豪PASSFACTCHECK11BACK—♠位反則都落ち卒業陥落8切りバックスペ3返し革命縛り階段の勝ち交換'),
     document.fonts.load('800 14px "M PLUS Rounded 1c"', glyphs),
     document.fonts.load('700 12px "M PLUS Rounded 1c"', glyphs),
     document.fonts.load('500 10px "M PLUS Rounded 1c"', glyphs),
@@ -321,7 +334,7 @@ async function boot(hotData) {
     const r = c.el.getBoundingClientRect();
     return { x: r.left + r.width * 0.25, y: r.top + r.height * 0.3 };
   };
-  window.__dyn = { After, afterStart, afterThanks, makeNote, pushNote, feedAddPost, openRules, newsFlash, pressureOnFoul, chatOnFinish, cardScreen, get dyn() { return dyn; }, get game() { return game; }, get seats() { return seats; }, Flow, UI, Hand, Wins, Feed, Holder, Lock, Stairs, BackSign, UpdatePanel, Lay, Stage, settings, runDynasty, createDynasty, makeHouse, makeAvatar, avatarURL, Faces, CE, Me, Fol, Clock, curFollowers, followerGain, cardTitleFor, trendWordsFor, postInfo, faceURL, layoutAll, fx: { animatePowerChange, showLock, hideLock, showStairs, climbStairs, hideStairs, showBackSign, hideBackSign, showUpdatePanel, setFeltMood, viralStrike, factCheckStamp, glitchStage, faceMood, facePass, proclaim, feedAddPost, setPower, setStamp, feedClear, addTrendRow, bumpFollowers, floatFol, liveKick, liveEnd, viewerBase, pushNote, makeNote, toggleInbox }, Notify, Pressure, powerOutlook, fanIconURL, fanIconKinds: Object.keys(FAN_ICONS) };
+  window.__dyn = { state: () => dyn, After, afterShow, afterThanks, meetingBegin, meetingEnd, TestPlay, testSet, newsFlash, newsGraduation, showContract, paintCardFace, postInfo, postBody, voiceOf, showShimatsu, grave, Notify, chatClip, MonthStats, statsTip, Predict, predictMaybeAsk, predictPick, After, afterStart, afterPassStart, afterThanks, followToggle, followSet, makeNote, pushNote, feedAddPost, openRules, newsFlash, pressureOnFoul, chatOnFinish, cardScreen, get dyn() { return dyn; }, get game() { return game; }, get seats() { return seats; }, Flow, UI, Hand, Wins, Feed, Holder, Lock, Stairs, BackSign, UpdatePanel, Lay, Stage, settings, runDynasty, createDynasty, makeHouse, makeAvatar, avatarURL, Faces, CE, Me, Fol, Clock, curFollowers, followerGain, cardTitleFor, trendWordsFor, postInfo, faceURL, layoutAll, fx: { animatePowerChange, showLock, hideLock, showStairs, climbStairs, hideStairs, showBackSign, hideBackSign, showUpdatePanel, setFeltMood, viralStrike, factCheckStamp, glitchStage, faceMood, facePass, proclaim, feedAddPost, setPower, setStamp, feedClear, addTrendRow, bumpFollowers, floatFol, liveKick, liveEnd, viewerBase, pushNote, makeNote, toggleInbox }, Notify, Pressure, powerOutlook, fanIconURL, fanIconKinds: Object.keys(FAN_ICONS) };
 }
 
 // 公開ページの更新時にもアカウントの記録を引き継ぐ
@@ -330,3 +343,4 @@ if (window.claude && window.claude.hot && window.claude.hot.snapshot) {
 }
 const hot = window.claude && window.claude.hot;
 if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
+try { phraseStart(); } catch (e) { /* 折り返しの下ごしらえが動かなくても、遊べる */ }

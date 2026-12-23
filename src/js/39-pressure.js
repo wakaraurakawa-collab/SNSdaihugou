@@ -66,17 +66,17 @@ const COMPANY_LINES = {
     '卒業に関する資料を準備しました。ご確認ください。', '最終的な判断は来月の結果で行います。ご承知おきください。', '本件、代表も把握しています。'],
 };
 // 反則上がりをした月：運営から怒りの連絡（1通目）と、追い打ち（2通目）。マネージャーも一言。
-// 世界の中では「規約に触れる発言・投稿で配信を締めた」こと。札や上がり方など、大富豪の言葉は出さない
+// 世界の中では「規約に触れる発言・投稿をした」こと（始末書の事案は 39-report.js の SHIMATSU_CASES）。札や上がり方など、大富豪の言葉は出さない
 const FOUL_COMPANY = [
   '先ほどの配信での発言について、至急ご説明をお願いします。', '配信ガイドラインをお読みになっていないのでしょうか。本日中に連絡をください。', '今の件、社内で問題になっています。配信のあと、すぐ会議室へ。',
   '規約に触れる投稿を確認しました。弊社の看板を背負っている自覚を持ってください。', '視聴者からの問い合わせが届いています。対応はそちらでお願いできますか。', '本件、始末書の提出をお願いします。様式は追って送ります。',
   '何度も申し上げていますが、解禁前の情報は出さないでください。', 'いまの配信、上の者も見ておりました。', 'コンプライアンス研修を再受講していただきます。日程を確保してください。',
   '今回の件は、活動の評価に反映します。ご承知おきください。', '「知らなかった」は通りません。ガイドラインは契約書に添付しています。', '弊社としては大変遺憾です。経緯を文書でご報告ください。',
   '切り抜きがすでに出回っています。どう収拾するおつもりですか。', '案件先への説明は弊社で行います。今後は慎重にお願いします。', '該当の投稿は運営側で非公開にしました。勝手に再投稿しないでください。',
-  '配信の締め方について、以前お伝えしたはずです。', 'SNSでの発言は、すべて事務所の発言として見られます。',
+  '配信で話してよい範囲について、以前お伝えしたはずです。', 'SNSでの発言は、すべて事務所の発言として見られます。',
 ];
 const FOUL_COMPANY_MORE = [
-  '（補足）配信の締めに使ってはいけない話題は、資料の3ページ目にまとめてあります。', '再発した場合、配信枠の見直しを検討します。', '反省文は400字以上でお願いします。',
+  '（補足）配信で扱ってはいけない情報は、資料の3ページ目にまとめてあります。', '再発した場合、配信枠の見直しを検討します。', '反省文は400字以上でお願いします。',
   'なお、今月の評価は最下位として処理しました。', '返信がないようですが、ご覧になっていますか。', '本件は代表にも共有済みです。', '次はありません。',
   '謝罪文の下書きを明日の朝までに送ってください。', 'アーカイブは非公開にしました。', '当面、告知の投稿は事前に確認させていただきます。',
 ];
@@ -84,9 +84,12 @@ const FOUL_MANAGER = ['……いまの、規約的にまずいです。運営か
 function pressureOnFoul() {
   if (!notifyActive()) return;
   const now = performance.now(), k = Math.max(0.5, spd() || 1);
+  // 運営の怒り → 郷田の注意 → アーカイブ非公開 → 佐伯 → 運営の追い打ち（文面は 55-foul.js）
   queueSay(now + 900 * k, 'company', pickOf(FOUL_COMPANY));
-  queueSay(now + 4200 * k, 'tanto', pickOf(FOUL_MANAGER));
-  queueSay(now + 8200 * k, 'company', pickOf(FOUL_COMPANY_MORE));
+  queueSay(now + 3800 * k, 'peak', grave(pickOf(FOUL_GODA)));
+  queueSay(now + 7000 * k, 'company', pickOf(FOUL_ARCHIVE));
+  queueSay(now + 10200 * k, 'tanto', pickOf(FOUL_MANAGER));
+  queueSay(now + 13600 * k, 'company', pickOf(FOUL_COMPANY_MORE.filter(t => !/非公開/.test(t))));
 }
 const COMPANY_FOLLOW = ['先ほどの件、ご確認いただけましたか。', '（既読がついていないようです。至急ご確認ください）', '返信をお待ちしています。', '先ほどのメッセージ、読まれていないようです。', '確認が取れ次第、ご連絡ください。'];
 // 月の始め：卒業の危機（1 = 最下位だけが卒業／2〜4 = 上位に入らないと卒業）
@@ -447,7 +450,7 @@ function pressureOnFinish(e, miyako) {
     const name = seats[e.p] ? seats[e.p].name : '';
     if (e.p === 0) {
       P.peakOut = miyako ? 'miyako' : e.pos === 1 && !e.foul ? 'top' : 'lost';
-      pressureSay('peak', fresh(P.peakOut === 'top' ? PEAK_FINISH.top(P.top + 1) : P.peakOut === 'miyako' ? PEAK_FINISH.miyako(P.top) : PEAK_FINISH.lost(P.top)), true);
+      pressureSay('peak', P.peakOut === 'top' ? fresh(PEAK_FINISH.top(P.top + 1)) : grave(fresh(P.peakOut === 'miyako' ? PEAK_FINISH.miyako(P.top) : PEAK_FINISH.lost(P.top))), true);
       if (P.peakOut !== 'top') queueSay(performance.now() + 3600, 'peak', fresh(FINISH_NAG.after));
     } else if (game.active[0] && game.out.length === 1 && !(game.rules.miyakoOchi && game.prevRanking && game.prevRanking[0] === 0)) {
       // 先に1位を取られた（都落ちがあるときは、直後の覇権陥落で言う）
@@ -467,7 +470,7 @@ function pressureOnFinish(e, miyako) {
     } else if (P.outcome !== 'doomed') {
       P.outcome = 'doomed';
       updateDangerBadge();
-      pressureSay('micro', fresh(miyako ? FINISH_NAG.doomedMiyako : FINISH_NAG.doomed), true);
+      pressureSay('micro', grave(fresh(miyako ? FINISH_NAG.doomedMiyako : FINISH_NAG.doomed)), true);
       queueSay(performance.now() + 3200, 'micro', fresh(FINISH_NAG.after));
     }
     return;
@@ -515,5 +518,6 @@ function nextMonthPeak(me) {
   if (!me || me.lastTitle !== '大富豪') return null;
   const n = topStreakOf(me);
   if (n < 2) return null;
-  return settings.rules.miyakoOchi ? `覇権${n}ヶ月連続。来月も1位でなければ都落ち（オワコン）です。チーフマネージャーも見ています。` : `覇権${n}ヶ月連続。来月も落とさないように。チーフマネージャーも見ています。`;
+  // 月次活動報告の連絡事項に載る文（社内文書の言い方。「都落ち」とは書かない）
+  return settings.rules.miyakoOchi ? `月間1位が${n}ヶ月連続。1位を続けている者は、一度でも1位を逃すと、それだけで外部からオワコンとして扱われる。来月も気を引き締めること。` : `月間1位が${n}ヶ月連続。来月も1位を維持すること。チーフマネージャーも注視している。`;
 }

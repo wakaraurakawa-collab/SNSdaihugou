@@ -41,7 +41,7 @@ const CHAT = {
   fall: ['陥落…', 'うわあああ', 'そんな…', '覇権が落ちた', '{n}……', '時代が変わる', 'まさかの転落', 'まさか', '先月の覇権が', '厳しい世界', '一気に圏外', '流行りって残酷', '{n}もどってきて', '信じられない', '波乱', '下剋上だ', '歴史が動いた'],
   foul: ['あ…', 'あ', 'あっ', 'あ……', 'え', 'えっ', 'ん？', '……', 'あれ', 'いまの', 'いまの発言', '言っちゃった', 'それ言っていいやつ？', '言っちゃだめなやつでは', 'やっちゃった', 'やったな', 'やらかした', 'ざわ…', 'ざわざわ', 'コメント欄ざわついてる',
     '規約違反では', '規約的にアウトでは', '運営見てる？', '運営さーん', '運営が動くぞ', 'これ怒られるやつ', '切り抜かれるぞ', '炎上の予感', '{n}…', '{n}それは', '{n}だいじょうぶ？', '{n}気づいてない？', '気づいてないのかな', 'まだ未公開の話では', '解禁前じゃない？',
-    'それ締めに出しちゃだめなやつ', 'スクショされた', 'もう拡散されてる', 'まとめられるぞ', 'うそでしょ', '見なかったことにしよう', 'なにも見てない', 'アーカイブ消える？', '空気が凍った', 'しーん', '気まずい', 'マネージャー頭かかえてる', '始末書だ', '明日の謝罪配信待ってる', '{n}の顔', '目が泳いでる', '消して消して', '非公開になるやつ'],
+    'それ言っちゃだめなやつ', 'スクショされた', 'もう拡散されてる', 'まとめられるぞ', 'うそでしょ', '見なかったことにしよう', 'なにも見てない', 'アーカイブ消える？', '空気が凍った', 'しーん', '気まずい', 'マネージャー頭かかえてる', '始末書だ', '明日の謝罪配信待ってる', '{n}の顔', '目が泳いでる', '消して消して', '非公開になるやつ'],
   beaten: ['話題もってかれた', '上書きされた', 'もっと強いの来た', 'うそ、かぶせてきた', '{n}の告知が埋もれた', 'あれを超えてくるのか', 'もったいない…', 'つらすぎ', 'タイミング読まれてた', '相手が悪い', '向こうも隠し玉あったのか', '{n}どんまい', '流れが…', 'これは痛い', 'トレンド奪われた'],
 };
 // 投げ銭のひとこと（何への反応かで変わる）
@@ -175,12 +175,23 @@ function chatAdd(html, cls) {
   if (!box) return;
   const el = document.createElement('div');
   el.className = 'lc-row' + (cls ? ' ' + cls : '');
+  // コメントの最初の名前（<b>…</b>）の前に、その人のアイコンを置く（運営のお知らせの行は除く）
+  if (cls !== 'sys' && cls !== 'mem' && typeof fanPicURL === 'function') html = html.replace(/<b>([^<]*)<\/b>/, (m, nm) => {
+    const u = fanPicURL(nm.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&'));
+    return u ? `<img class="lc-ava" src="${u}" alt="">${m}` : m;
+  });
   el.innerHTML = html;
   box.append(el);
   while (box.children.length > CHAT_MAX) box.firstChild.remove();
 }
+// 箱のメンバー本人がコメント欄に書き込む（掛け合い）。人の投稿に被せたときのひとこと（24-ride.js）
+// 投稿そのものは告知だけにして散らかさず、掛け合いは「まじめに読まなくていい」コメント欄に流す
+function chatMember(h, text) {
+  if (!h || !text) return;
+  chatAdd(`${avaImg(h, 'normal', 'lc-ava')}<b>${esc(chatNick(h))}</b>${esc(text)}`, 'mem');
+}
 function chatLine(kind, h) {
-  const noisy = kind !== 'idle' && kind !== 'weak' && kind !== 'pass' && kind !== 'foul' && Math.random() < 0.18;
+  const noisy = kind !== 'idle' && kind !== 'weak' && kind !== 'pass' && !/^foul/.test(kind) && Math.random() < 0.18;
   const t = noisy ? chatNoise() : kind === 'foul' ? chatPick(CHAT.foul).replace(/\{n\}/g, h ? chatCall(h) : '') : chatSpice(chatPick(CHAT[kind] || CHAT.idle).replace(/\{n\}/g, h ? chatCall(h) : ''));
   if (t) chatAdd(`<b>${esc(chatFanName())}</b>${esc(t)}`);
 }
@@ -190,7 +201,9 @@ function chatTip(kind, h, big) {
   const half = Math.floor(list.length / 2);       // 大きめ＝金額の並びの上半分から（端を越えないように）
   const amt = big ? list[Math.min(list.length - 1, half + Math.floor(Math.random() * (list.length - half)))] : list[Math.floor(Math.random() * list.length)];
   const msg = chatPick(TIPS[kind] || TIPS.done).replace(/\{n\}/g, chatCall(h));
-  chatAdd(`<span class="lc-th"><b>${esc(chatFanName())}</b><i>¥${amt.toLocaleString('en-US')}</i><small>→ ${esc(chatNick(h))}</small></span>${msg ? `<span class="lc-tm">${esc(msg)}</span>` : ''}`, 'tip t' + tipTier(amt));
+  const fan = chatFanName();
+  statsTip(h, fan, amt, msg);
+  chatAdd(`<span class="lc-th"><b>${esc(fan)}</b><i>¥${amt.toLocaleString('en-US')}</i><small>→ ${esc(chatNick(h))}</small></span>${msg ? `<span class="lc-tm">${esc(msg)}</span>` : ''}`, 'tip t' + tipTier(amt));
 }
 // いくつかのコメントを少しずつずらして流す。tips は [種類, 確率, 大きめか] の並び
 function chatBurst(kind, h, n, tips = []) {
@@ -198,6 +211,29 @@ function chatBurst(kind, h, n, tips = []) {
   const tok = Chat.tok;
   for (let i = 0; i < n; i++) setTimeout(() => { if (tok === Chat.tok) chatLine(kind, h); }, 120 + i * (140 + Math.random() * 260));
   tips.forEach(([tk, p, big], i) => { if (Math.random() < p) setTimeout(() => { if (tok === Chat.tok) chatTip(tk, h, big); }, 420 + i * (460 + Math.random() * 520)); });
+}
+// ---------- クリップ（切り抜き）：話題を締めた投稿・切り札の投稿を、視聴者が切り抜いてコメント欄に貼る ----------
+// 投稿の画面写真ふうのサムネと、クリップのアドレスがついた特別なコメント。1〜3件
+const CLIP_SAY = {
+  any: ['クリップしました', 'いまの投稿クリップした', 'クリップ置いときます', '切り抜き班です。クリップしました', 'ここクリップしといた', 'あとで見る用にクリップ', '見逃した人用にクリップ', '保存した。クリップどうぞ', '秒でクリップした', '{n}のいまのやつクリップしました',
+    'クリップ班、仕事が早い', 'これは切り抜き確定。クリップ', 'クリップできた。拡散して', '{n}の名場面、クリップしました', 'いまの15秒クリップ', 'クリップ貼っときますね', 'はいクリップ', 'クリップした。タイトルは任せる'],
+  cut: ['いまの締め方クリップしました', '話題かっさらった瞬間をクリップ', '締めの一撃、クリップした', '{n}が話題を締めたところクリップ', 'きれいに締めたのでクリップ'],
+  ace: ['切り札の瞬間クリップしました', '{n}の切り札、クリップした', 'ここで切り札は切り抜くしかない。クリップ', '切り札投稿クリップ。神回', 'いまの切り札クリップどうぞ'],
+};
+const CLIP_CH = 'abcdefghjkmnpqrstuvwxyz23456789';
+function chatClip(e, h, kind) {
+  const title = typeof playTitle === 'function' ? playTitle(e.play, h) : '';
+  const say = chatPick(Math.random() < 0.4 ? CLIP_SAY[kind] : CLIP_SAY.any).replace(/\{n\}/g, chatCall(h));
+  let id = ''; for (let i = 0; i < 6; i++) id += CLIP_CH[Math.floor(Math.random() * CLIP_CH.length)];
+  const sec = 8 + Math.floor(Math.random() * 22);
+  chatAdd(`<span class="cl-say"><b>${esc(chatFanName())}</b>${esc(say)}</span>`
+    + `<span class="cl-card"><span class="cl-thumb" aria-hidden="true"><img src="${avatarURL(h.ava)}" alt=""><i class="cl-n">${esc(h.name)}</i><i class="cl-t">${esc(title)}</i><i class="cl-d">0:${String(sec).padStart(2, '0')}</i></span>`
+    + `<span class="cl-meta"><i class="cl-h">${esc(title)}</i><i class="cl-u">tl.local/clip/${id}</i></span></span>`, 'clip');
+}
+function chatClips(e, h, kind) {
+  if (!spd()) return;
+  const tok = Chat.tok, n = h && h.isPlayer ? 1 + Math.floor(Math.random() * 3) : (Math.random() < 0.6 ? 1 : 2);
+  for (let i = 0; i < n; i++) setTimeout(() => { if (tok === Chat.tok) chatClip(e, h, kind); }, 700 + i * (650 + Math.random() * 600));
 }
 // あなたの動きにはよく飛び、ほかのメンバーにはときどき
 const tipP = (h, you, other) => h && h.isPlayer ? you : other;
@@ -212,8 +248,8 @@ function chatOnPlay(e, h) {
   if (prev && prev !== h && dyn.houses.includes(prev)) chatBurst('beaten', prev, 2, [['cheer', tipP(prev, 0.9, 0.35)], ['cheer', tipP(prev, 0.35, 0.05)]]);
   Chat.strong = strong ? h : null;
   if (eff.revolution !== undefined) return chatBurst('rev', h, 7, [['rev', tipP(h, 1, 0.6), true], ['rev', tipP(h, 0.7, 0.25)], ['rev', tipP(h, 0.4, 0.1)]]);
-  if (eff.eightCut || eff.spade3) return chatBurst('eight', h, 4);        // 投げ銭は場が流れたときに
-  if (joker) chatBurst('joker', h, 3, [['strong', tipP(h, 0.8, 0.3)]]);
+  if (eff.eightCut || eff.spade3) { chatClips(e, h, 'cut'); return chatBurst('eight', h, 4); }        // 投げ銭は場が流れたときに
+  if (joker) { chatClips(e, h, 'ace'); chatBurst('joker', h, 3, [['strong', tipP(h, 0.8, 0.3)]]); }
   else if (eff.lock) chatBurst('lock', h, 2);
   else if (cards.length >= 3) chatBurst('multi', h, 3, [['strong', tipP(h, 0.7, 0.25)]]);
   else if (strong) chatBurst('strong', h, 3, [['strong', tipP(h, 0.8, 0.3)], ['strong', tipP(h, 0.25, 0.04)]]);
@@ -230,13 +266,7 @@ function chatOnClear(h) {
 function chatOnFinish(e, h) {
   if (!e.foul && !e.last && Tech.finEight[e.p]) chatTech('eightFinish');
   // 反則上がり：まず「あ…」がそろって流れ、そのあとざわつく。応援の投げ銭は少し遅れて
-  if (e.foul) {
-    if (!spd()) return;
-    const tok = Chat.tok;
-    for (let i = 0; i < 4; i++) setTimeout(() => { if (tok === Chat.tok) chatAdd(`<b>${esc(chatFanName())}</b>${esc(chatPick(['あ…', 'あ', 'あっ', 'あ……', 'え', '……']))}`); }, 60 + i * 110);
-    setTimeout(() => { if (tok === Chat.tok) chatBurst('foul', h, 8, [['last', tipP(h, 0.6, 0.2)]]); }, 520);
-    return;
-  }
+  if (e.foul) return foulChat(h);      // 大騒ぎ（55-foul.js）
   if (e.foul || e.last) chatBurst('last', h, 4, [['last', tipP(h, 0.95, 0.5)], ['last', tipP(h, 0.6, 0.15)]]);
   else if (e.pos === 1) chatBurst('first', h, 7, [['first', 1, true], ['first', tipP(h, 0.9, 0.6)], ['first', tipP(h, 0.7, 0.3), true], ['first', tipP(h, 0.4, 0.1)]]);
   else chatBurst('done', h, 3, [['done', tipP(h, 0.5, 0.12)]]);

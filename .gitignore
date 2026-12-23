@@ -4,3 +4,4 @@ test/_bundle.mjs
 test/index.html
 .DS_Store
 *.log
+test/_snap/

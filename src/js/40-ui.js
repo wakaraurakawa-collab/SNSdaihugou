@@ -86,7 +86,7 @@ function powerHtml(h) {
   return `<span class="power${low ? ' low' : ''}${top ? ' top' : ''}"><span class="bar"><i style="width:${pct}%"></i></span><b>${h.power}</b></span>`;
 }
 function renderTopbar() {
-  if (!dyn) { $('genLabel').textContent = 'SNS大富豪'; $('genLatin').textContent = 'TOPIC BATTLE'; $('eraChip').hidden = true; return; }
+  if (!dyn) { $('genLabel').textContent = 'バズ富豪'; $('genLatin').textContent = 'BUZZ FUGO'; $('eraChip').hidden = true; return; }
   const E = ERA_DEFS[dyn.era.key];
   $('genLatin').textContent = 'MONTH ' + dyn.gen;
   const ML = MODES[modeOf(dyn)].months;
@@ -163,6 +163,7 @@ function turnFlash(text, sub, cls) {
 function setActive(pi) {
   setWinActive(pi);
   $('me').classList.toggle('myturn', pi === 0);
+  if (pi === 0 && typeof noteCollapseAll === 'function') noteCollapseAll();      // 自分の番になったら、開いているDMを1行に畳む（場の札を見せる）
   document.body.classList.toggle('waiting', pi > 0);       // ほかの人の番：手札を少し沈める
   if (pi > 0) setAB(`${seatName(pi)}の番`, fieldText(), '');
 }
@@ -233,7 +234,7 @@ function proclaim(ja, en, o = {}) {
   el.innerHTML = `<div class="ribbon"><span class="en">${en}</span><span class="ja">${ja}</span>${o.progress ? '<span class="prog"><i></i></span>' : ''}</div>${o.sub ? `<div class="sub">${o.sub}</div>` : ''}`;
   layer.append(el);
   if (o.sound !== null) Sound.play(o.sound || 'stamp');
-  const hold = (o.hold || 1050) * Math.max(0.6, spd());
+  const hold = (o.hold || 1050) * (o.keep ? 1 : 0.72) * Math.max(0.6, spd());     // v19：中央の表示は 3 割ほど短く（keep を付けたものはそのまま）
   el.style.animationDuration = (hold + 380) + 'ms';
   const bar = el.querySelector('.prog i');
   if (bar) bar.style.animationDuration = Math.round(hold * 0.55) + 'ms';
@@ -275,7 +276,7 @@ function onSelectionChanged() {
     const n = sel.length;
     btn.disabled = n !== UI.giveK;
     if (n === UI.giveK) setAB(UI.giveTitle, '', 'good', '渡す札：' + sel.map(cardHtml).join(' '));
-    else setAB(UI.giveTitle, n > UI.giveK ? `${n - UI.giveK}枚多いです` : `あと${UI.giveK - n}枚選んでください`, n > UI.giveK ? 'warn' : '');
+    else setAB(UI.giveTitle, n > UI.giveK ? `${n - UI.giveK}本多いです` : `あと${UI.giveK - n}本選んでください`, n > UI.giveK ? 'warn' : '');
   }
 }
 function setButtonsForMode() {
@@ -285,7 +286,7 @@ function setButtonsForMode() {
   $('btnPass').hidden = giving || out;
   $('btnPlay').hidden = out;
   $('btnSkip').hidden = !out || Flow.skip;
-  if (!out || Flow.skip) { if (After.on) afterStop(); else $('btnThanks').hidden = true; }
+  if (After.on && !afterLive()) afterStop(); else if (!After.on) $('btnThanks').hidden = true;
   $('btnHint').disabled = !playing;
   $('btnPass').disabled = !(playing && game.canPass(0));
   if (!playing && !giving) { $('btnPlay').disabled = true; $('btnPlay').textContent = '投稿'; }
@@ -344,7 +345,7 @@ function guideDM(why, kind, choice) {
       Guide.recent.push(text); if (Guide.recent.length > 14) Guide.recent.shift();
     }
     Guide.said = true; Guide.month = true;
-    pushNote(makeNote('tanto', { text, noHello: true }));     // 付きっきりの月は、名乗るのは最初の1回だけ
+    { const n = makeNote('tanto', { text, noHello: true }); n.quiet = true; pushNote(n); }     // 付きっきりの月は、名乗るのは最初の1回だけ。未読には数えない
     return;
   }
   if (!GUIDE_DM[kind]) return;
@@ -414,62 +415,29 @@ function folReason(f) {
 }
 function showChronicle(report) {
   return new Promise(resolve => {
-    const E = ERA_DEFS[report.era];
-    $('chronLatin').textContent = `MONTH ${report.gen} RESULT`;
-    $('chronTitle').textContent = `${report.gen}ヶ月目の結果`;
-    $('chronEra').textContent = E.name;
-    const deadIds = new Set(report.events.filter(e => e.type === 'extinct' || e.type === 'annex').map(e => e.id));
-    $('chronRows').innerHTML = report.rows.map(row => {
-      const h = houseById(dyn, row.id);
-      const pctB = clamp(row.before / MAX_POWER * 100, 0, 100);
-      const dead = deadIds.has(row.id);
-      const low = row.after <= 5;
-      const e = dead ? 'cry' : RESULT_EXPR[row.title] || 'normal';
-      const f = row.fol;
-      const fd = f ? f.after - f.before : 0;
-      const folLine = f ? `<small class="c-fol">${ICO.person}<b>${fmtCount(f.after)}</b><span class="${fd >= 0 ? 'up' : 'down'}">${signed(fd)}</span><span class="c-fwhy">${folReason(f)}</span></small>` : '';
-      return `<li class="${h.isPlayer ? 'me' : ''}${dead ? ' dead' : ''}"><span class="c-pos">${row.pos + 1}</span>${avaImg(h, e)}<span class="c-name"><b>${esc(h.name)}${h.isPlayer ? '（あなた）' : ''}${dead ? '（卒業）' : ''}</b><small class="c-sub"><span class="c-h">${esc(h.handle)}・${h.ki || 1}期生</span><span class="c-title ${titleClass(row.title)}">${tl(row.title)}</span></small>${folLine}</span><span class="c-power"><span class="nums"><small>勢い</small> ${row.before} → ${Math.max(0, row.after)} <span class="delta ${row.delta >= 0 ? 'up' : 'down'}">(${row.delta >= 0 ? '+' : ''}${row.delta})</span></span><span class="c-bar${low ? ' low' : ''}"><i style="width:${pctB}%" data-to="${clamp(row.after / MAX_POWER * 100, 0, 100)}"></i></span><span class="c-why">${powerReason(row)}</span></span></li>`;
-    }).join('');
-    const ev = [];
-    for (const e of report.events) {
-      const h = houseById(dyn, e.id);
-      if (e.type === 'extinct') ev.push(`<li class="ev-extinct">${avaImg(h, 'cry', 'ev-ava')}<span><b>${esc(h.name)}</b>（${h.ki || 1}期生）、卒業。${h.history.length}ヶ月の活動に幕を下ろした（登録者${fmtCount(h.followers || 0)}人）。</span></li>`);
-      if (e.type === 'annex') { const by = houseById(dyn, e.by); ev.push(`<li class="ev-extinct">${avaImg(h, 'cry', 'ev-ava')}<span><b>${esc(h.name)}</b>が卒業し、ファンは看板の<b>${esc(by.name)}</b>へ流れた（勢い+${e.gain}${e.fol ? `・登録者+${fmtCount(e.fol)}人` : ''}）。</span></li>`); }
-      if (e.type === 'enter') ev.push(`<li class="ev-enter">${avaImg(h, 'happy', 'ev-ava')}<span>${h.ki || 2}期生<b>${esc(h.name)}</b>（${esc(h.handle)}）がデビュー（勢い${h.power}・登録者${fmtCount(h.followers || 0)}人）。</span></li>`);
-      if (e.type === 'era') { const E2 = ERA_DEFS[e.key]; ev.push(`<li class="ev-era"><span class="glyph">◆</span><span>箱の時期が変わる。<b>${E2.name}</b><small>${E2.desc}</small></span></li>`); }
-    }
-    $('chronEvents').innerHTML = ev.join('');
-    // 今月のハイライト
-    const hi = monthHighlights();
-    $('chronHi').hidden = !hi.length;
-    $('chronHi').innerHTML = hi.length ? `<div class="hi-h">今月のハイライト <small>HIGHLIGHTS</small></div>` + hi.map(x => `<div class="hi-row ${x.suit >= 0 ? 's' + x.suit : ''}${x.h && x.h.isPlayer ? ' me' : ''}"><span class="hi-l">${x.label}</span>${avaImg(x.h, x.kind === 'quiet' ? 'anxious' : 'smug', 'hi-ava')}<span class="hi-who">${esc(x.h ? x.h.name : '')}${x.h && x.h.isPlayer ? '<small>あなた</small>' : ''}</span><span class="hi-t">${esc(x.text)}</span><span class="hi-n">${x.num}</span></div>`).join('') : '';
     const me = dyn.houses.find(h => h.isPlayer);
-    const warn = $('chronWarn');
-    if (report.playerDead) { warn.hidden = false; warn.textContent = 'あなたの勢いが尽きました。'; }
-    else if (me && nextMonthDanger(me)) { warn.hidden = false; warn.textContent = `来月、${nextMonthDanger(me).line}です（いま勢い${me.power}）。`; }
-    else if (me && me.poorStreak) { warn.hidden = false; warn.textContent = `オワコンが${me.poorStreak}ヶ月続いています。次もオワコンなら勢い−${nextPoorLoss(me, dyn)}（いま${me.power}）。`; }
-    else if (me && me.power <= 5) { warn.hidden = false; warn.textContent = `勢いが残り${me.power}。上位に入らなければ失速します。`; }
-    else if (me && nextMonthPeak(me)) { warn.hidden = false; warn.textContent = nextMonthPeak(me); }
-    else warn.hidden = true;
-    warn.classList.toggle('gold', !!(me && !report.playerDead && !nextMonthDanger(me) && !me.poorStreak && me.power > 5 && nextMonthPeak(me)));
-    // 目標：1年チャレンジは残りの月と登録者、エンドレスは覇権の回数（達成すると円満卒業を選べる）
-    const mode = modeOf(dyn), wins = winCount(me), goal = $('chronGoal'), retire = $('btnRetire');
+    // 連絡事項：来月の見込み（卒業の線・最下位の継続・勢いの残り・1位の継続）
+    let warn = '', warnKind = 'warn';
+    if (report.playerDead) warn = '勢いが規定を下回ったため、当月をもって卒業とする。';
+    else if (me && nextMonthDanger(me)) warn = `来月、${nextMonthDanger(me).line}（現在の勢い ${me.power}）。`;
+    else if (me && me.poorStreak) warn = `最下位が${me.poorStreak}ヶ月継続している。来月も最下位の場合、勢いを${nextPoorLoss(me, dyn)}減ずる（現在 ${me.power}）。`;
+    else if (me && me.power <= 5) warn = `勢いの残りは ${me.power}。上位に入らない場合、失速する。`;
+    else if (me && nextMonthPeak(me)) { warn = nextMonthPeak(me); warnKind = 'note'; }
+    // 目標：1年チャレンジは残りの月と登録者、エンドレスは月間1位の回数（達成すると、本人から卒業を申し出られる）
+    const mode = modeOf(dyn), wins = winCount(me), retire = $('btnRetire');
     const yearEnd = mode === 'year' && report.gen >= MODES.year.months;
     const canRetire = mode === 'endless' && !!me && !report.playerDead && wins >= GOAL_WINS;
-    goal.hidden = !me || report.playerDead;
+    let goal = '';
     if (me && !report.playerDead) {
-      if (mode === 'year') goal.innerHTML = yearEnd ? `<b>1年チャレンジ 完走！</b><span>登録者 ${fmtCount(me.followers || 0)}人で1周年を迎えました</span>`
-        : `<b>1年チャレンジ</b><span>あと${MODES.year.months - report.gen}ヶ月・いまの登録者 ${fmtCount(me.followers || 0)}人（これがスコア）</span>`;
-      else goal.innerHTML = `<b>目標：覇権 ${Math.min(wins, GOAL_WINS)} / ${GOAL_WINS}回</b><span class="goal-pips">${Array.from({ length: GOAL_WINS }, (_, i) => `<i class="${i < wins ? 'on' : ''}"></i>`).join('')}</span><span>${canRetire ? '目標達成！ 円満卒業できます（このまま続けてもOK）' : '達成すると、円満卒業を選べます'}</span>`;
-      goal.classList.toggle('done', yearEnd || canRetire);
+      if (mode === 'year') goal = yearEnd ? `年間計画（12ヶ月）を完了。終了時の登録者数は ${fmtCount(me.followers || 0)}人。契約期間（1年）が本日満了する。契約更新の書類を確認すること。`
+        : `年間計画（12ヶ月）：残り${MODES.year.months - report.gen}ヶ月。評価指標は終了時の登録者数とする（現在 ${fmtCount(me.followers || 0)}人）。`;
+      else goal = `目標の進捗：月間1位 ${Math.min(wins, GOAL_WINS)}回／目標${GOAL_WINS}回。${canRetire ? '目標を達成。契約の定めにより、本人から卒業を申し出ることができる（継続も可）。' : '達成後は、契約の定めにより、本人から卒業を申し出ることができる。'}`;
     }
+    reportRender(report, { warn, warnKind, goal, done: yearEnd || canRetire });     // 書類を組む（39-report.js）
     retire.hidden = !canRetire;
     const btn = $('btnNextGen');
-    btn.textContent = report.playerDead ? '最後を見届ける' : yearEnd ? '1年の結果を見る' : canRetire ? `続ける（${dyn.gen}ヶ月目へ）` : `${dyn.gen}ヶ月目へ`;
+    btn.textContent = report.playerDead ? '最後を見届ける' : yearEnd ? '契約更新の書類へ' : canRetire ? `続ける（${dyn.gen}ヶ月目へ）` : `${dyn.gen}ヶ月目へ`;
     openOverlay('chronicle');
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      for (const i of $('chronRows').querySelectorAll('.c-bar i')) i.style.width = i.dataset.to + '%';
-    }));
     btn.onclick = () => { closeOverlay('chronicle'); resolve(yearEnd ? 'year' : null); };
     retire.onclick = () => { closeOverlay('chronicle'); resolve('retire'); };
   });
@@ -493,13 +461,13 @@ function showGameOver(kind) {
     $('goAva').innerHTML = lookFullURL(h.ava) ? `<img class="go-tachie" src="${lookFullURL(h.ava)}" alt="">` : avaImg(h, 'cry', 'go-ava');
     $('goAva').classList.toggle('tachie', !!lookFullURL(h.ava));
     $('goAva').classList.toggle('clear', clear);
-    $('goLatin').textContent = kind === 'year' ? 'FIRST ANNIVERSARY' : kind === 'retire' ? 'HAPPY GRADUATION' : 'GRADUATION';
-    $('goTitle').textContent = kind === 'year' ? `${h.name} 1周年！` : kind === 'retire' ? `${h.name} 円満卒業` : `${h.name} 卒業`;
+    $('goLatin').textContent = kind === 'year' ? 'FIRST ANNIVERSARY' : kind === 'retire' ? 'GRADUATION STREAM' : 'GRADUATION';
+    $('goTitle').textContent = kind === 'year' ? `${h.name} 1周年！` : kind === 'retire' ? `${h.name} 卒業配信` : `${h.name} 卒業`;
     $('goScore').innerHTML = yearScore
       ? `<span class="gs-l">${clear ? '1年後の登録者' : `${gens}ヶ月目で卒業・そのときの登録者`}</span><span class="gs-n"><b>${fmtCount(h.followers || 0)}</b>人</span>${isBest ? '<span class="gs-best">ハイスコア更新</span>' : `<span class="gs-prev">これまでの最高 ${fmtCount(best.followers)}人（${esc(best.name)}）</span>`}`
       : `<span class="gs-l">${kind === 'retire' ? `覇権を${tops}回取って、惜しまれながら卒業。配信を続けた期間` : '配信を続けた期間'}</span><span class="gs-n"><b>${gens}</b>ヶ月</span>${isBest ? '<span class="gs-best">自己ベスト更新</span>' : best ? `<span class="gs-prev">これまでの最長 ${best.gens}ヶ月（${esc(best.name)}）</span>` : ''}`;
     const fol = h.followers || 0, maxFol = Math.max(h.maxFollowers || 0, fol);
-    $('goSub').textContent = `${MODES[mode].name}・${AGENCY}${h.ki || 1}期生・${h.handle}・${h.founded}ヶ月目〜${clear ? gens : h.fallenGen}ヶ月目` + (maxFol > fol ? `・登録者は最大${fmtCount(maxFol)}人` : '');
+    $('goSub').textContent = `${MODES[mode].name}・${AGENCY} ${h.ki || 1}期生・${h.handle}・${h.founded}ヶ月目〜${clear ? gens : h.fallenGen}ヶ月目` + (maxFol > fol ? `・登録者は最大${fmtCount(maxFol)}人` : '');
     $('goStats').innerHTML = `<div><b>${gens}</b><span>活動した月数</span></div><div><b>${fmtCount(fol)}</b><span>${clear && kind === "year" ? "1年後の登録者" : "卒業時の登録者"}</span></div><div><b>${h.maxPower}</b><span>最高の勢い</span></div><div><b>${tops}</b><span>覇権の回数</span></div>`;
     $('goLineage').innerHTML = h.history.map(x => `<li><span class="g">${x.gen}ヶ月目</span><span class="hd">${x.pos + 1}位／${x.n}人</span><span class="c-title ${titleClass(x.title)}">${tl(x.title)}</span><span class="ln-pw">勢い ${Math.max(0, x.power)}${x.fol != null ? `<small>・${fmtCount(x.fol)}人</small>` : ''}</span></li>`).join('');
     if (isBest) store.set(yearScore ? 'bestYear' : 'best', { gens, name: h.name, maxPower: h.maxPower, followers: fol, folK: FOL_K });
@@ -516,6 +484,8 @@ function openOverlay(id) {
   $(id).hidden = false;
   if (id === 'menuScreen' || id === 'helpScreen') setPaused(true);
   const f = $(id).querySelector('.btn-primary');
+  // 月次活動報告は長い書類なので、下端のボタンにフォーカスを当てない（iPhone では preventScroll が効かず、書類の末尾まで送られてしまう）。冒頭から見せる
+  if (id === 'chronicle' || id === 'shimatsu' || id === 'contract') { const top = () => { $(id).scrollTop = 0; const sh = $(id).querySelector('.sheet'); if (sh) sh.scrollTop = 0; }; top(); requestAnimationFrame(top); setTimeout(top, 80); return; }
   if (f && id !== 'titleScreen') setTimeout(() => f.focus({ preventScroll: true }), 40);
 }
 function closeOverlay(id) {
@@ -540,7 +510,6 @@ function buildSetupForm() {
     l.innerHTML = `<input type="checkbox" id="rule-${key}" name="rule-${key}"><span>${label}</span>`;
     box.append(l);
   }
-  $('md-' + settings.mode).checked = true;
   $(settings.guide ? 'gd-on' : 'gd-off').checked = true;
   $('sp-' + settings.speed).checked = true;
   $('jk-' + settings.rules.jokers).checked = true;
@@ -551,7 +520,7 @@ function buildSetupForm() {
 }
 function readSetupForm() {
   const f = $('setupForm');
-  settings.mode = MODES[f.elements.mode.value] ? f.elements.mode.value : 'year';
+  settings.mode = 'year';      // 最初はかならず1年契約。無期限（エンドレス）は、12ヶ月を終えたあとの契約更新で選ぶ
   settings.guide = f.elements.guide.value !== 'off';
   settings.speed = f.elements.speed.value || 'normal';
   settings.rules.jokers = parseInt(f.elements.jokers.value || '1', 10);
@@ -570,7 +539,7 @@ const LEGEND = [
   [`<svg viewBox="0 0 30 30"><rect x="1" y="8" width="28" height="14" rx="7" fill="rgba(62,224,143,0.16)" stroke="#3ee08f" stroke-width="1.4"/><circle cx="8" cy="13.2" r="2.3" fill="#3ee08f"/><path d="M3.8 19.4c.4-2.6 2.2-4 4.2-4s3.8 1.4 4.2 4z" fill="#3ee08f"/><text x="20.5" y="18.2" text-anchor="middle" font-size="8.5" font-weight="800" fill="#3ee08f">+12</text></svg>`, '<strong>登録者</strong>：窓と操作パネルの人の形の印の数字（チャンネル登録者）。札を出す（投稿する）たびに増え、強い札ほど大きく増えます。月末には覇権・人気者が「おすすめ」で増え、過疎・オワコンは「登録解除」で減ります。勢いとは別の数字なので、登録者が多くてもオワコンになることがあります。'],
   [`<svg viewBox="0 0 30 30"><g transform="rotate(-9 15 15)"><rect x="3" y="8" width="24" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><text x="15" y="18.4" text-anchor="middle" font-size="8" fill="currentColor" font-family="'Dela Gothic One', sans-serif">PASS</text></g></svg>`, '<strong>PASS の判</strong>：その人はパスした。誰かが投稿すると消えます。'],
   [`<svg viewBox="0 0 30 30"><defs><linearGradient id="lgHot"><stop offset="0" stop-color="#ff4fa3"/><stop offset="1" stop-color="#ffb02e"/></linearGradient></defs><rect x="2" y="9" width="26" height="12" rx="6" fill="url(#lgHot)"/><text x="15" y="17.6" text-anchor="middle" font-size="7" font-weight="800" fill="#fff">話題中</text></svg>`, '<strong>話題中</strong>：タイムラインのいちばん上の投稿をした人。ほかの全員がパスすると、この人から次の話題が始まります。'],
-  [`<svg viewBox="0 0 30 30"><g fill="none" stroke="#ff4fa3" stroke-width="2.2" stroke-linejoin="round"><path d="M8 17.5c-2.6-2-4.5-3.6-4.5-5.6 0-1.6 1.2-2.6 2.5-2.6 1 0 1.6.6 2 1.3.4-.7 1-1.3 2-1.3 1.3 0 2.5 1 2.5 2.6 0 2-1.9 3.6-4.5 5.6z"/><path d="M19 13.5c-2.6-2-4.5-3.6-4.5-5.6 0-1.6 1.2-2.6 2.5-2.6 1 0 1.6.6 2 1.3.4-.7 1-1.3 2-1.3 1.3 0 2.5 1 2.5 2.6 0 2-1.9 3.6-4.5 5.6z"/></g><path d="M18 22v-2a3.2 3.2 0 0 1 6.4 0v2" fill="none" stroke="#c3cae6" stroke-width="1.8"/><rect x="16.5" y="21" width="9.4" height="7" rx="1.6" fill="#151a33" stroke="#ff4fa3" stroke-width="1"/></svg>`, '<strong>マークの形の鎖と錠前</strong>：縛り。タイムラインを囲む鎖の輪の形と色が、出せるマークです（♥縛りならハートのピンクの鎖）。場が流れると外れます。'],
+  [`<svg viewBox="0 0 30 30"><g fill="#f23d8f" stroke="#f23d8f" stroke-width="1.2" stroke-linejoin="round"><path d="M8 17.5c-2.6-2-4.5-3.6-4.5-5.6 0-1.6 1.2-2.6 2.5-2.6 1 0 1.6.6 2 1.3.4-.7 1-1.3 2-1.3 1.3 0 2.5 1 2.5 2.6 0 2-1.9 3.6-4.5 5.6z"/><path d="M19 13.5c-2.6-2-4.5-3.6-4.5-5.6 0-1.6 1.2-2.6 2.5-2.6 1 0 1.6.6 2 1.3.4-.7 1-1.3 2-1.3 1.3 0 2.5 1 2.5 2.6 0 2-1.9 3.6-4.5 5.6z"/></g><path d="M18 22v-2a3.2 3.2 0 0 1 6.4 0v2" fill="none" stroke="#c3cae6" stroke-width="1.8"/><rect x="16.5" y="21" width="9.4" height="7" rx="1.6" fill="#151a33" stroke="#ff4fa3" stroke-width="1"/></svg>`, '<strong>マークの形の鎖と錠前</strong>：縛り。タイムラインを囲む鎖の輪の形と色が、出せるマークです（♥縛りならハートのピンクの鎖）。場が流れると外れます。'],
   [() => `<span class="stairs"><span>5</span><span>6</span><span class="nx">7</span></span>`, '<strong>数字の階段</strong>：階段縛り。前の数字と、次に出せる数字（いちばん高い段）が出ます。'],
   [`<svg viewBox="0 0 30 30"><rect x="2" y="8" width="26" height="14" rx="7" fill="none" stroke="#a77bff" stroke-width="2"/><path d="M10 11v8M10 11l-2 2M10 11l2 2M20 19v-8M20 19l-2-2M20 19l2-2" stroke="#d9c7ff" stroke-width="1.6" fill="none"/></svg>`, '<strong>11バック</strong>：J が出て、場が流れるまで強さが逆転しています。タイムラインの縁が紫に光ります。'],
   [`<svg viewBox="0 0 30 30"><rect x="3" y="5" width="24" height="17" rx="2" fill="#0d1124" stroke="#8b5cff" stroke-width="1.5"/><rect x="3" y="5" width="24" height="4" fill="#2a2f55"/><path d="M12 15a3.5 3.5 0 1 0 1-2.5" fill="none" stroke="#22d3ee" stroke-width="1.6"/><path d="M8 19h6" stroke="#eef1ff" stroke-width="1.2"/></svg>`, '<strong>革命・暗い画面</strong>：革命中。その月のあいだ強さが逆転し、画面が黒地に白い文字の暗いモードに変わります（革命返しで、ふだんの白い画面に戻る）。'],

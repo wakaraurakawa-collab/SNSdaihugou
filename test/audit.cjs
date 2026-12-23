@@ -65,9 +65,22 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await page.click('#btnInbox');
   // 早送りで月末まで
   await page.evaluate(() => { window.__autoHuman = true; window.__ff = true; const d = window.__dyn; if (d.UI.finish) d.UI.finish(null); });
+  // 報告書の「投げ銭の状況」を確かめるため、演出を飛ばしていても投げ銭が数件たまるようにする
+  await page.evaluate(() => { setInterval(() => { const D = window.__dyn, me = D.state && D.state().houses ? D.state().houses.find(h => h.isPlayer) : null; if (D.MonthStats.tips.length < 5) D.statsTip(me || { isPlayer: true }, ['まめ大福', 'ねぎとろ', '深夜の住人', 'たぬき', '初見です'][D.MonthStats.tips.length], [500, 10000, 1200, 300, 3000][D.MonthStats.tips.length], ['今月もおつかれさま', 'オワコンって言ってるやつは配信を見てない。来月も見に来ます', 'ごはん代にしてください', '', '初配信からずっと見てます'][D.MonthStats.tips.length]); }, 150); });
   await page.waitForFunction(() => !document.getElementById('chronicle').hidden, null, { timeout: 300000 });
   await wait(900);
+  console.log('report scrollTop at open:', await page.evaluate(() => document.getElementById('chronicle').scrollTop), 'focus:', await page.evaluate(() => document.activeElement && document.activeElement.id));
+  await page.click('.rp-mystamp'); await page.waitForTimeout(400);
+  console.log('stamp:', await page.evaluate(() => document.querySelector('.rp-mystamp').textContent));
   await shot('chronicle');
+  await page.evaluate(() => { const o = document.getElementById('chronicle'); o.scrollTop = 620; });
+  await page.waitForTimeout(150);
+  await shot('chronicle-mid');
+  console.log('tips:', await page.evaluate(() => JSON.stringify(window.__dyn && document.querySelectorAll('.rp-t2').length)));
+  await page.evaluate(() => { const o = document.getElementById('chronicle'); o.scrollTop = o.scrollHeight; });
+  await page.waitForTimeout(200);
+  await shot('chronicle-end');
+  await page.evaluate(() => { document.getElementById('chronicle').scrollTop = 0; });
   // 卒業の画面（最後まで早送り）
   await page.evaluate(() => { const d = window.__dyn; d.dyn.houses.find(h => h.isPlayer).power = 1; });
   for (let k = 0; k < 12; k++) {

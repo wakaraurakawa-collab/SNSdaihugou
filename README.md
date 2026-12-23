@@ -1,6 +1,6 @@
-# SNS大富豪
+# バズ富豪（旧名：SNS大富豪）
 
-架空のVtuber事務所「ネオンボックス」からデビューした新人として、同じ箱のメンバーと**話題と注目を奪い合う**、SNS風の大富豪です。
+架空のVtuber事務所「YOI-NO-9CHI」からデビューした新人として、同じ箱のメンバーと**話題と注目を奪い合う**、SNS風の大富豪です。
 札は投稿のネタ。1局が1ヶ月で、順位によって「勢い」が増減し、勢いが尽きると卒業。卒業せずに何ヶ月配信を続けられるかを競います。
 
 - ブラウザで動く **1ファイルのHTML**（`dist/sns-daifugo.html`）。外部読み込みは Google Fonts だけ
@@ -65,3 +65,7 @@ dist/             ビルド結果（公開する1ファイル）
 ## ライセンス・クレジット
 
 フォントは Google Fonts の M PLUS Rounded 1c、Dela Gothic One、DotGothic16（OFL）。立ち絵（`assets/tachie/`）は Midjourney で生成したもの。それ以外の絵・文面・コードはこのリポジトリのものです。
+
+## 同梱している外部のもの
+
+- 文節の区切り（`src/js/11-phrase.js` の `PHRASE_MODEL`）：BudouX の日本語モデル。Copyright 2021 Google LLC、Apache License 2.0（https://github.com/google/budoux）

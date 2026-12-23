@@ -128,7 +128,8 @@ function layoutAll() {
   fe.style.setProperty('--th1', Lay.th[1] + 'px');
   fe.style.setProperty('--th2', Lay.th[2] + 'px');
   fe.classList.toggle('compact', Lay.feed.w < 420);
-  $('notes').className = Lay.mode === 'strip' ? 'strip' : '';
+  $('notes').classList.toggle('strip', Lay.mode === 'strip');      // クラスを丸ごと書き換えない（置き場所の印 side を消してしまう）
+  if (typeof noteFit === 'function') noteFit();
   Wins.forEach((W, s) => { if (W && Lay.wins[s - 1]) placeWin(W, Lay.wins[s - 1]); });
   if (Lay.dock) {
     const d = $('dock');

@@ -368,4 +368,28 @@ function fanIconURL(icon) {
   }
   return u;
 }
-const fanImg = (acc, cls) => `<img class="ava fan${cls ? ' ' + cls : ''}" src="${fanIconURL(acc.icon)}" alt="">`;
+// ファンのアイコンの絵（21-fanicon-data.js の FAN_PICS、100枚）。名前から決めるので、同じ名前の人はコメント欄でもDMでも投げ銭でも同じ絵になる
+// 4人に1人ほどは、アイコンを設定していない人：頭文字のアイコン（名前の1文字目を色つきの丸に）か、人影のアイコン
+const FAN_DEFAULT_RATE = 26, FAN_BLANK_RATE = 28;      // 全体のうち初期設定の人（%）、そのうち人影の人（%）
+const FanPicCache = new Map();
+function fanPicURL(name) {
+  if (typeof FAN_PICS === 'undefined' || !FAN_PICS.length) return '';
+  name = String(name || '');
+  let u = FanPicCache.get(name);
+  if (u) return u;
+  let h = 2166136261;
+  for (const ch of name) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); }
+  h >>>= 0;
+  const a = h % 100, b = (h >>> 8) % 100, c = h >>> 16;
+  if (a < FAN_DEFAULT_RATE && typeof FAN_INK !== 'undefined' && FAN_INK.length) {
+    if (b < FAN_BLANK_RATE && FAN_BLANK.length) u = FAN_BLANK[c % FAN_BLANK.length];
+    else {
+      const ch = [...name.replace(/^[@＠_\s]+/, '')][0] || '?';
+      const safe = ch.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      u = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" width="72" height="72"><rect width="72" height="72" fill="${FAN_INK[c % FAN_INK.length]}"/><text x="36" y="37" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,'Hiragino Sans','Noto Sans JP','Yu Gothic',sans-serif" font-size="36" font-weight="700" fill="#fff">${safe}</text></svg>`);
+    }
+  } else u = FAN_PICS[c % FAN_PICS.length];
+  FanPicCache.set(name, u);
+  return u;
+}
+const fanImg = (acc, cls) => `<img class="ava fan${cls ? ' ' + cls : ''}" src="${fanPicURL(acc.name) || fanIconURL(acc.icon)}" alt="">`;

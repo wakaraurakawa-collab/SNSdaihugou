@@ -37,7 +37,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await page.waitForFunction(() => !document.getElementById('chronicle').hidden, null, { timeout: 300000 });
   await wait(900);
   await page.screenshot({ path: `${OUT}/su-chronicle-${tag}.png` });
-  console.log('highlights', JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('#chronHi .hi-row')].map(r => r.innerText.replace(/\n+/g, ' / ')))));
+  console.log('highlights', JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('#chronHi .rp-hi')].map(r => r.innerText.replace(/\n+/g, ' / ')))));
   console.log('errors:', errors.length, errors.slice(0, 3));
   await browser.close();
 })().catch(e => { console.error('FAIL', e); process.exit(1); });

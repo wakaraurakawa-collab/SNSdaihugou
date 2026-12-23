@@ -4,7 +4,7 @@
 //  登録者は投稿（札を出す）のたびに積み上がる別の数字。登録者が多くても勢いがなければオワコン。
 //  同じ月にデビューした人は同じ「期生」（ki）。最初の4人が1期生
 // ================================================================
-const AGENCY = 'ネオンボックス';     // 架空の事務所
+const AGENCY = 'YOI-NO-9CHI';     // 架空の事務所。読みは「よいのくち」（宵の口。く→9。旧名：ネオンボックス → カード8ウス）。数字で終わるので、後ろに期生などの数字を続けるときは空白を入れる
 const START_POWER = 10;
 const MAX_POWER = 25;
 const UPKEEP = 1;            // 毎月、マンネリで落ちる勢い
@@ -163,30 +163,32 @@ const AVA_N = { st: 9, hc: 12, sk: 5, ey: 8, ac: 11, of: 5, oc: 10, th: 8 };
 const TALENTS = [
   { k: '01-arcade-hoodie',    g: 'f', name: '虹野ぽっぷ',   roma: 'poppu' },
   { k: '02-arcade-punk',      g: 'f', name: '朱音リズ',     roma: 'rizu' },
-  { k: '03-arcade-neon',      g: 'f', name: '電光ネオ',     roma: 'neo' },
-  { k: '04-clerk-curly',      g: 'm', name: '夜凪クロ',     roma: 'kuro' },
-  { k: '05-clerk-glasses',    g: 'f', name: '夜更ねむ',     roma: 'nemu' },
-  { k: '06-moth-dark',        g: 'm', name: '月白モス',     roma: 'mosu' },
-  { k: '07-moth-coat',        g: 'm', name: '羽織ノクト',   roma: 'nokuto' },
+  { k: '03-arcade-neon',      g: 'f', name: '電光ネオ',     roma: 'neo', off: true },
+  { k: '04-clerk-curly',      g: 'm', name: '夜凪クロ',     roma: 'kuro', off: true },
+  { k: '05-clerk-glasses',    g: 'f', name: '夜更ねむ',     roma: 'nemu', off: true },
+  { k: '06-moth-dark',        g: 'm', name: '月白モス',     roma: 'mosu', off: true },
+  { k: '07-moth-coat',        g: 'm', name: '羽織ノクト',   roma: 'nokuto', off: true },
   { k: '08-weather-cloud',    g: 'f', name: '雲居そら',     roma: 'sora' },
-  { k: '09-vending-red',      g: 'm', name: '錆崎コイン',   roma: 'koin' },
-  { k: '10-witch-green',      g: 'f', name: '古森しおり',   roma: 'shiori' },
-  { k: '11-hero-orange',      g: 'm', name: '陽向タイガ',   roma: 'taiga' },
-  { k: '12-slime-yellow',     g: 'm', name: '蜜原ミクス',   roma: 'mikusu' },
-  { k: '13-slime-kid',        g: 'm', name: '蜜丸とろ',     roma: 'toro' },
-  { k: '14-fox-mechanic',     g: 'f', name: '稲荷スパナ',   roma: 'supana' },
-  { k: '15-jellyfish',        g: 'f', name: '海月みなも',   roma: 'minamo' },
-  { k: '16-moth-red',         g: 'f', name: '紅羽まゆ',     roma: 'mayu' },
-  { k: '17-weather-raincoat', g: 'f', name: '傘音しずく',   roma: 'shizuku' },
+  { k: '09-vending-red',      g: 'm', name: '錆崎コイン',   roma: 'koin', off: true },
+  { k: '10-witch-green',      g: 'f', name: '古森しおり',   roma: 'shiori', off: true },
+  { k: '11-hero-orange',      g: 'm', name: '陽向タイガ',   roma: 'taiga', off: true },
+  { k: '12-slime-yellow',     g: 'm', name: '蜜原ミクス',   roma: 'mikusu', off: true },
+  { k: '13-slime-kid',        g: 'm', name: '蜜丸とろ',     roma: 'toro', off: true },
+  { k: '14-fox-mechanic',     g: 'f', name: '稲荷スパナ',   roma: 'supana', off: true },
+  { k: '15-jellyfish',        g: 'f', name: '海月みなも',   roma: 'minamo', yomi: 'うみつき みなも' },   // 読みは「くらげ」ではなく「うみつき」（本人が決定）
+  { k: '16-moth-red',         g: 'f', name: '紅羽まゆ',     roma: 'mayu', off: true },
+  { k: '17-weather-raincoat', g: 'f', name: '傘音しずく',   roma: 'shizuku', off: true },
 ];
 const LOOK_N = TALENTS.length;
+// いまゲームに出すタレント。off: true は没データ（作り直し待ち）：立ち絵と名前は残してあるが、新しく箱には出さず、タイトル画面でも選べない。
+// 古い保存の中にすでにいる人は、そのまま残る（保存を壊さない）
+const ON_LOOKS = TALENTS.map((t, i) => (t.off ? -1 : i)).filter(i => i >= 0);
 const validLook = lk => typeof lk === 'number' && lk >= 0 && lk < LOOK_N;
 // いまいるメンバーとかぶらない立ち絵（乱数は使わない：名前と ID から決める）。見た目のない前の版の保存用
 function pickLook(state, h) {
   const used = new Set(state.houses.filter(x => x !== h && x.ava && validLook(x.ava.lk)).map(x => x.ava.lk));
-  const free = [];
-  for (let i = 0; i < LOOK_N; i++) if (!used.has(i)) free.push(i);
-  const pool = free.length ? free : Array.from({ length: LOOK_N }, (_, i) => i);
+  const free = ON_LOOKS.filter(i => !used.has(i));
+  const pool = free.length ? free : ON_LOOKS.slice();
   let k = 7;
   for (const ch of String(h.name || '') + '/' + String(h.id || '')) k = (k * 31 + ch.charCodeAt(0)) >>> 0;
   return pool[k % pool.length];
@@ -195,9 +197,8 @@ function pickLook(state, h) {
 // 全員出たあとは、卒業した人の名を継ぐ「二代目」
 function debutTalent(state, rnd) {
   const active = new Set(state.houses.filter(x => x.ava && validLook(x.ava.lk)).map(x => x.ava.lk));
-  let pool = [];
-  for (let i = 0; i < LOOK_N; i++) if (!active.has(i)) pool.push(i);
-  if (!pool.length) pool = Array.from({ length: LOOK_N }, (_, i) => i);
+  let pool = ON_LOOKS.filter(i => !active.has(i));
+  if (!pool.length) pool = ON_LOOKS.slice();
   const fresh = pool.filter(i => !state.usedNames.includes(TALENTS[i].name));
   const lk = (fresh.length ? fresh : pool)[Math.floor(rnd() * (fresh.length ? fresh : pool).length)];
   const T = TALENTS[lk];
@@ -316,11 +317,12 @@ function makeHouse(state, rnd, o) {
 }
 
 // 遊び方の型（モード）。保存データに mode がなければ endless（前の版はすべて無期限）
+//   画面では：最初はかならず year（1年契約）。12ヶ月を終えたときの契約更新の書類で「更新する」を選ぶと endless（無期限契約）に切り替わる
 //   year    1年チャレンジ：12ヶ月で終わり。成績は登録者数（途中で卒業しても、そのときの登録者が成績）
-//   endless エンドレス：勢いが尽きるまで。成績は続いた月数。覇権を GOAL_WINS 回取ると、月末に「円満卒業」を選べる
+//   endless エンドレス：勢いが尽きるまで。成績は続いた月数。覇権を GOAL_WINS 回取ると、月末に本人から卒業を申し出られる（画面では「卒業を申し出る」。内部の名前は retire）
 const MODES = {
-  year: { name: '1年チャレンジ', en: 'ONE YEAR', months: 12, desc: '12ヶ月でおしまい。1年後の登録者数がスコア' },
-  endless: { name: 'エンドレス', en: 'ENDLESS', months: 0, desc: '卒業するまで続く。何ヶ月続くかがスコア' },
+  year: { name: '1年契約', en: 'ONE YEAR', months: 12, desc: '12ヶ月でおしまい。1年後の登録者数がスコア' },
+  endless: { name: '無期限契約', en: 'ENDLESS', months: 0, desc: '卒業するまで続く。何ヶ月続くかがスコア' },
 };
 const GOAL_WINS = 5;
 const modeOf = state => (state && MODES[state.mode] ? state.mode : 'endless');
@@ -501,7 +503,8 @@ function resolveGeneration(state, result, rnd) {
   const target = randInt(E2.target, rnd);
   const newIds = [];
   let tries = 0, ki = 0;
-  while (state.houses.length < MAX_HOUSES && tries++ < 6) {
+  // 箱の人数は、出せるタレントの数まで（同じ人が2人並ばないように）
+  while (state.houses.length < Math.min(MAX_HOUSES, ON_LOOKS.length) && tries++ < 6) {
     const need = state.houses.length < MIN_HOUSES;
     const want = E2.entrants && state.houses.length < target && newIds.length < 2;
     if (!need && !want) break;
@@ -549,7 +552,7 @@ function tierLevel(tier, seat) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     ERA_DEFS, START_POWER, MAX_POWER, UPKEEP, MIN_HOUSES, MAX_HOUSES, INFLUENCER_NAMES, TEMPERS, AVA_N,
-    MODES, GOAL_WINS, opponentTier, tierLevel, TIER_MAX, modeOf, winCount, monthsLeft, makeAvatar, TALENTS, LOOK_N, pickLook, debutTalent, ensureLooks, makeHandle, styleName, kanjiNum, roman, createDynasty, houseById, playerHouse, seatingFor,
+    MODES, GOAL_WINS, opponentTier, tierLevel, TIER_MAX, modeOf, winCount, monthsLeft, makeAvatar, TALENTS, LOOK_N, ON_LOOKS, pickLook, debutTalent, ensureLooks, makeHandle, styleName, kanjiNum, roman, createDynasty, houseById, playerHouse, seatingFor,
     rulesForEra, basePowerDelta, nextPoorLoss, powerOutlook, resolveGeneration, pickNextEra,
     FOL, FOL_K, FOL_TITLE, startFollowers, postStrength, followerUnit, followerGain, followerRate, estimateFollowers, ensureFollowers,
     AGENCY, STAGE_NAMES, STAGE_AGE, STAGE_FOL, careerStage,

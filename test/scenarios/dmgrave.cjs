@@ -1,0 +1,35 @@
+// 叱責のDM（開いて「了解」を押すまで消せない）を確かめる： node test/scenarios/dmgrave.cjs 390x844
+const { chromium } = require('playwright-core');
+const path = require('path');
+const { OUT, BASE, CHROME, fontRoutes } = require('../_env.cjs');
+(async () => {
+  const [w, h] = (process.argv[2] || '390x844').split('x').map(Number);
+  const browser = await chromium.launch({ executablePath: CHROME });
+  const page = await browser.newPage({ viewport: { width: w, height: h } });
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await fontRoutes(page);
+  await page.goto(BASE + '/test/index.html');
+  await page.waitForFunction(() => window.__dyn);
+  await page.click('#btnFound');
+  await page.waitForFunction(() => window.__dyn.UI.mode === 'play', null, { timeout: 60000 });
+  const state = () => page.evaluate(() => [...document.querySelectorAll('#notes .note:not(.out)')].map(n => (n.classList.contains('mini') ? 'mini' : 'BIG') + (n.classList.contains('grave') ? '+grave' : '') + (n.classList.contains('more') ? '+more' : n.classList.contains('quick') ? '+quick' : '') + ':' + n.querySelector('.nt-mini b').textContent));
+  const shot = n => page.screenshot({ path: path.join(OUT, `dmgrave-${n}-${w}x${h}.png`) });
+  await page.evaluate(() => { document.getElementById('me').classList.remove('myturn'); document.getElementById('notes').innerHTML = ''; });
+  await page.evaluate(() => { const D = window.__dyn; D.pushNote(D.makeNote('peak', { text: D.grave('締めの投稿は規定違反です。同じことを繰り返さないでください。') })); });
+  await page.waitForTimeout(2600);
+  console.log('1 叱責が届いて2.6秒:', await state()); await shot(1);
+  await page.locator('#notes .note.grave .ws-text').first().click(); await page.waitForTimeout(500);
+  console.log('2 カードをタップ（消えない）:', await state());
+  await page.evaluate(() => { const D = window.__dyn; D.setButtonsForMode && 0; document.getElementById('me').classList.add('myturn'); D.noteCollapseAll && D.noteCollapseAll(); });
+  await page.evaluate(() => { for (const n of document.querySelectorAll('#notes .note:not(.mini)')) n.click; });
+  await page.evaluate(() => window.__dyn.pushNote(window.__dyn.makeNote('company', { text: 'アーカイブを非公開にしました。' })));
+  await page.waitForTimeout(600);
+  console.log('3 自分の番に運営から:', await state()); await shot(2);
+  await page.locator('#notes .note.grave.mini').last().click(); await page.waitForTimeout(400);
+  console.log('4 畳まれた叱責をタップ（開く）:', await state()); await shot(3);
+  await page.locator('#notes .note.grave:not(.mini) .ws-react').first().click(); await page.waitForTimeout(1100);
+  console.log('5 了解を押した:', await state());
+  console.log('errors:', errors.length, errors);
+  await browser.close();
+})();

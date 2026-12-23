@@ -1,0 +1,40 @@
+// 始末書を確かめる： node test/scenarios/shimatsu.cjs 390x844
+const { chromium } = require('playwright-core');
+const path = require('path');
+const { OUT, BASE, CHROME, fontRoutes } = require('../_env.cjs');
+(async () => {
+  const [w, h] = (process.argv[2] || '390x844').split('x').map(Number);
+  const browser = await chromium.launch({ executablePath: CHROME });
+  const page = await browser.newPage({ viewport: { width: w, height: h } });
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await fontRoutes(page);
+  await page.goto(BASE + '/test/index.html');
+  await page.waitForFunction(() => window.__dyn);
+  await page.evaluate(() => { window.__autoHuman = true; window.__ff = true; });
+  await page.click('#btnFound');
+  // 月の途中で「反則上がりをした」ことにして、月末まで進める
+  await page.waitForFunction(() => window.__dyn.MonthStats.posts.some(p => p.h && p.h.isPlayer), null, { timeout: 120000 });
+  await page.evaluate(() => { const S = window.__dyn.MonthStats; const mine = S.posts.filter(p => p.h && p.h.isPlayer); S.foul = { day: 23, clock: 21 * 60 + 4, title: mine[mine.length - 1].title }; });
+  await page.waitForFunction(() => !document.getElementById('chronicle').hidden, null, { timeout: 300000 });
+  await page.evaluate(() => { const S = window.__dyn.MonthStats; if (!S.foul) S.foul = { day: 23, clock: 21 * 60 + 4, title: 'テストの投稿' }; });
+  await page.click('#btnNextGen');
+  await page.waitForFunction(() => !document.getElementById('shimatsu').hidden, null, { timeout: 20000 });
+  await page.waitForTimeout(500);
+  const shot = n => page.screenshot({ path: path.join(OUT, `shimatsu-${n}-${w}x${h}.png`) });
+  console.log('scrollTop:', await page.evaluate(() => document.getElementById('shimatsu').scrollTop), '| hint:', await page.textContent('#shimHint'), '| disabled:', await page.isDisabled('#btnShimatsu'));
+  await shot(1);
+  await page.locator('.sh-plan').nth(1).click();
+  console.log('hint:', await page.textContent('#shimHint'));
+  await page.click('#shimDoc .rp-mystamp'); await page.waitForTimeout(400);
+  console.log('hint:', await page.textContent('#shimHint'), '| disabled:', await page.isDisabled('#btnShimatsu'));
+  await page.evaluate(() => { const o = document.getElementById('shimatsu'); o.scrollTop = o.scrollHeight; }); await page.waitForTimeout(200);
+  await shot(2);
+  await page.click('#btnShimatsu'); await page.waitForTimeout(900);
+  await page.evaluate(() => { document.getElementById('shimatsu').scrollTop = 0; }); await page.waitForTimeout(150);
+  console.log('recv:', await page.textContent('#shimRecv')); await shot(3);
+  await page.waitForFunction(() => document.getElementById('shimatsu').hidden, null, { timeout: 5000 });
+  console.log('closed. count:', await page.evaluate(() => window.__dyn.state ? (window.__dyn.state().shimatsu) : 'n/a'));
+  console.log('errors:', errors.length, errors);
+  await browser.close();
+})();
